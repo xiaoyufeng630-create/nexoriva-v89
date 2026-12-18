@@ -1,0 +1,13 @@
+{
+  "name": "prism-ai-store-lite",
+  "version": "1.0.0",
+  "private": true,
+  "description": "星律晶选轻量级前后端（零依赖 Node.js，支持 Railway 与本地部署）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
