@@ -407,6 +407,10 @@
           <button type="button" data-admin-tab="payment" class="admin-tab-btn shrink-0 whitespace-nowrap px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
             4. 支付接口配置
           </button>
+          <button type="button" data-admin-tab="orders" class="admin-tab-btn shrink-0 whitespace-nowrap px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition inline-flex items-center gap-1.5">
+            5. 订单记录
+            <span id="adminOrdersBadge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-[18px] text-center">0</span>
+          </button>
         </div>
 
         <!-- Tab 1: 前台所有展示板块画面与文字自定义管理 -->
@@ -736,6 +740,14 @@
                 </div>
               </div>
 
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <label for="editProdOfficialUrl" class="block text-xs font-semibold text-slate-700">官网下载 / 官方链接（自定义接口）</label>
+                  <button type="button" id="testOfficialUrlBtn" class="text-[11px] font-semibold text-brand-600 hover:text-brand-700 transition">打开测试</button>
+                </div>
+                <input id="editProdOfficialUrl" type="url" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" placeholder="https://example.com/download（填入后前台「商品购买」旁显示「官网下载」按钮，留空不显示）" />
+              </div>
+
               <!-- 商品二次元主图 + 自适应上层 Logo 叠加预览与上传 -->
               <div class="p-3.5 rounded-xl bg-purple-50/50 border border-purple-100 space-y-3">
                 <div class="flex flex-col sm:flex-row items-start gap-4">
@@ -1062,6 +1074,47 @@
               </button>
             </div>
           </form>
+        </div>
+
+        <!-- Tab 5: 订单记录与实时提醒 -->
+        <div id="adminTabOrders" class="hidden mt-5 space-y-4">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+              <div class="text-xs text-slate-500">总订单数</div>
+              <div id="ordStatTotal" class="mt-1 text-xl font-extrabold text-slate-900">0</div>
+            </div>
+            <div class="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5">
+              <div class="text-xs text-emerald-700">已发卡订单</div>
+              <div id="ordStatPaid" class="mt-1 text-xl font-extrabold text-emerald-700">0</div>
+            </div>
+            <div class="rounded-2xl border border-rose-200 bg-rose-50/70 p-3.5">
+              <div class="text-xs text-rose-700">未读新订单</div>
+              <div id="ordStatUnread" class="mt-1 text-xl font-extrabold text-rose-600">0</div>
+            </div>
+            <div class="rounded-2xl border border-brand-200 bg-brand-50/70 p-3.5">
+              <div class="text-xs text-brand-700">已发卡金额（含虚拟）</div>
+              <div id="ordStatAmount" class="mt-1 text-xl font-extrabold text-brand-700">¥0.00</div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2.5 bg-slate-50 border border-slate-200 rounded-2xl p-3">
+            <input id="ordSearchInput" type="text" placeholder="搜索订单号、商品、联系方式或备注..." class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-base sm:text-sm outline-none focus:border-brand-500" />
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="ordRefreshBtn" class="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition">刷新</button>
+              <button type="button" id="ordMarkAllReadBtn" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white transition">全部标为已读</button>
+              <button type="button" id="ordExportCsvBtn" class="px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-xs font-semibold text-white transition">导出 CSV</button>
+              <button type="button" id="ordClearAllBtn" class="px-3 py-2 rounded-xl bg-white border border-rose-200 hover:bg-rose-50 text-xs font-semibold text-rose-600 transition">清空订单</button>
+            </div>
+          </div>
+
+          <div class="text-[11px] text-slate-500 flex items-center justify-between gap-2 px-1">
+            <span>后台保持登录后每 15 秒自动检测新订单并弹窗提醒（含前台虚拟测试下单）。</span>
+            <span id="ordLastSyncText">尚未同步</span>
+          </div>
+
+          <div id="adminOrdersList" class="space-y-3">
+            <div class="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-400">暂无订单记录，前台下单后将自动出现在这里</div>
+          </div>
         </div>
       </div>
     </section>
@@ -1983,12 +2036,15 @@
       document.getElementById('adminTabProducts').classList.toggle('hidden', tabName !== 'products');
       document.getElementById('adminTabService').classList.toggle('hidden', tabName !== 'service');
       document.getElementById('adminTabPayment').classList.toggle('hidden', tabName !== 'payment');
+      const _ordTabEl = document.getElementById('adminTabOrders');
+      if (_ordTabEl) _ordTabEl.classList.toggle('hidden', tabName !== 'orders');
+      if (tabName === 'orders' && typeof window.refreshAdminOrders === 'function') window.refreshAdminOrders({ silent: true });
 
       document.querySelectorAll('.admin-tab-btn').forEach((btn) => {
         const isCurrent = btn.getAttribute('data-admin-tab') === tabName;
         btn.className = isCurrent
-          ? 'admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-brand-600 text-white transition'
-          : 'admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+          ? 'admin-tab-btn shrink-0 whitespace-nowrap px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-brand-600 text-white transition inline-flex items-center gap-1.5'
+          : 'admin-tab-btn shrink-0 whitespace-nowrap px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition inline-flex items-center gap-1.5';
       });
     }
 
@@ -2096,6 +2152,8 @@
       document.getElementById('editProdBadge').value = prod.badge;
       document.getElementById('editProdDelivery').value = prod.delivery;
       document.getElementById('editProdStock').value = prod.stock;
+      const _offEl = document.getElementById('editProdOfficialUrl');
+      if (_offEl) _offEl.value = prod.officialUrl || '';
       const isOn = prod.onShelf !== false;
       const onShelfEl = document.getElementById('editProdOnShelf');
       const onShelfLabel = document.getElementById('editProdOnShelfLabel');
@@ -2709,6 +2767,12 @@
         prod.badge = document.getElementById('editProdBadge').value.trim() || '官方直营';
         prod.delivery = document.getElementById('editProdDelivery').value;
         prod.stock = Math.max(0, parseInt(document.getElementById('editProdStock').value, 10) || 0);
+        const _rawOffUrl = (document.getElementById('editProdOfficialUrl') && document.getElementById('editProdOfficialUrl').value.trim()) || '';
+        if (_rawOffUrl && !/^https?:\/\//i.test(_rawOffUrl)) {
+          showToast('官网下载链接请以 http:// 或 https:// 开头', 'error');
+          return;
+        }
+        prod.officialUrl = _rawOffUrl;
         prod.onShelf = Boolean(document.getElementById('editProdOnShelf').checked);
         const urlVal = document.getElementById('editProdImgUrl').value.trim();
         if (urlVal) {
@@ -2950,6 +3014,7 @@
                 if (typeof refreshVaultPanel === 'function') refreshVaultPanel();
               }
             }
+            if (typeof window.startAdminOrdersPolling === 'function') window.startAdminOrdersPolling();
           }
         } catch (e) {}
       }
@@ -2992,6 +3057,7 @@
       if (_lockNowBtn) {
         _lockNowBtn.addEventListener('click', () => {
           _setServerToken('');
+          if (typeof window.stopAdminOrdersPolling === 'function') window.stopAdminOrdersPolling();
         });
       }
 
@@ -3093,6 +3159,19 @@
         saveVault(vault);
         renderCardKeyPanel();
         if (typeof showToast === 'function') showToast(`成功导入 ${added} 张新卡密` + (dup ? `（跳过重复 ${dup} 张）` : ''));
+      }
+
+
+      const _testOffBtn = document.getElementById('testOfficialUrlBtn');
+      if (_testOffBtn) {
+        _testOffBtn.addEventListener('click', () => {
+          const val = (document.getElementById('editProdOfficialUrl') && document.getElementById('editProdOfficialUrl').value.trim()) || '';
+          if (!/^https?:\/\//i.test(val)) {
+            if (typeof showToast === 'function') showToast('请先填写以 http:// 或 https:// 开头的有效链接', 'error');
+            return;
+          }
+          window.open(val, '_blank', 'noopener,noreferrer');
+        });
       }
 
       window.addEventListener('DOMContentLoaded', () => {
@@ -3221,6 +3300,294 @@
             saveVault(vault);
             renderCardKeyPanel();
             if (typeof showToast === 'function') showToast('已清空该商品未售卡密', 'info');
+          });
+        }
+      });
+    })();
+  </script>
+
+
+  <script>
+    (function () {
+      let cachedOrders = [];
+      let ordersPollTimer = null;
+      let lastUnreadCount = null;
+      let lastSeenOrderNos = null;
+
+      function esc(s) {
+        if (typeof escapeHtml === 'function') return escapeHtml(String(s == null ? '' : s));
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getToken() {
+        return (typeof _getServerToken === 'function') ? _getServerToken() : '';
+      }
+
+      function updateBadge(unreadCount) {
+        const badge = document.getElementById('adminOrdersBadge');
+        if (!badge) return;
+        const n = Number(unreadCount) || 0;
+        badge.textContent = n > 99 ? '99+' : String(n);
+        badge.classList.toggle('hidden', n <= 0);
+      }
+
+      function updateStats(summary) {
+        const totEl = document.getElementById('ordStatTotal');
+        const paidEl = document.getElementById('ordStatPaid');
+        const unEl = document.getElementById('ordStatUnread');
+        const amtEl = document.getElementById('ordStatAmount');
+        if (totEl) totEl.textContent = String(summary.totalCount || 0);
+        if (paidEl) paidEl.textContent = String(summary.paidCount || 0);
+        if (unEl) unEl.textContent = String(summary.unreadCount || 0);
+        if (amtEl) amtEl.textContent = '¥' + Number(summary.totalAmountCny || 0).toFixed(2);
+        updateBadge(summary.unreadCount || 0);
+      }
+
+      function channelLabel(ch) {
+        if (ch === 'alipay') return '支付宝';
+        if (ch === 'wechat') return '微信支付';
+        if (ch === 'card') return '银行卡';
+        return ch || '未指定';
+      }
+
+      function renderOrders() {
+        const listEl = document.getElementById('adminOrdersList');
+        if (!listEl) return;
+        const kw = ((document.getElementById('ordSearchInput') && document.getElementById('ordSearchInput').value) || '').trim().toLowerCase();
+        const filtered = kw
+          ? cachedOrders.filter((o) =>
+              [o.orderNo, o.productName, o.specName, o.contact, o.note, o.status]
+                .some((v) => String(v || '').toLowerCase().includes(kw))
+            )
+          : cachedOrders;
+
+        if (!filtered.length) {
+          listEl.innerHTML = `<div class="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-400">${kw ? '没有匹配的订单记录' : '暂无订单记录，前台下单后将自动出现在这里'}</div>`;
+          return;
+        }
+
+        listEl.innerHTML = filtered.map((o) => {
+          const isPaid = o.status === '已发卡' || o.status === '已完成';
+          const statusCls = isPaid
+            ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+            : 'bg-amber-100 text-amber-700 border-amber-200';
+          const unreadDot = !o.isRead ? '<span class="inline-block w-2 h-2 rounded-full bg-rose-500 shrink-0" title="未读新订单"></span>' : '';
+          const demoTag = (o.mode !== 'live')
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">虚拟测试</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-600 border border-indigo-200">正式交易</span>';
+          const cardBlock = o.cardKeys
+            ? `<div class="mt-2.5 rounded-xl bg-slate-900 text-emerald-300 font-mono text-[11px] p-2.5 whitespace-pre-wrap break-all max-h-28 overflow-auto">${esc(o.cardKeys)}</div>`
+            : '';
+          const noteLine = o.note
+            ? `<div class="text-xs text-slate-600 mt-1"><span class="text-slate-400">备注：</span>${esc(o.note)}</div>`
+            : '';
+          return `
+            <div class="rounded-2xl border ${!o.isRead ? 'border-rose-200 bg-rose-50/25' : 'border-slate-200 bg-white'} p-4 shadow-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                  ${unreadDot}
+                  <span class="font-mono text-xs sm:text-sm font-bold text-slate-900">${esc(o.orderNo)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusCls}">${esc(o.status || '待支付')}</span>
+                  ${demoTag}
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] text-slate-400">${esc(o.createdAt || '')}</span>
+                  <button type="button" data-ord-del="${esc(o.orderNo)}" class="text-[11px] px-2 py-1 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600 hover:border-rose-200 transition">删除</button>
+                </div>
+              </div>
+              <div class="mt-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                <div><span class="text-slate-400">商品：</span><span class="font-semibold text-slate-800">${esc(o.productName)}</span>${o.specName ? ` <span class="text-slate-500">(${esc(o.specName)})</span>` : ''}</div>
+                <div><span class="text-slate-400">数量/金额：</span><span class="font-bold text-brand-700">${esc(o.qty)} 件 · ¥${Number(o.amountCny || 0).toFixed(2)}</span></div>
+                <div><span class="text-slate-400">支付方式：</span><span class="text-slate-700">${esc(channelLabel(o.channel))}</span></div>
+              </div>
+              <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                <span class="text-slate-400">联系方式：</span>
+                <span class="font-medium text-slate-800 break-all">${esc(o.contact || '未填写')}</span>
+                ${o.contact ? `<button type="button" data-ord-copy="${esc(o.contact)}" class="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 transition">复制</button>` : ''}
+                ${!o.isRead ? `<button type="button" data-ord-read="${esc(o.orderNo)}" class="text-[11px] px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">标为已读</button>` : ''}
+              </div>
+              ${noteLine}
+              ${cardBlock}
+            </div>`;
+        }).join('');
+      }
+
+      async function refreshAdminOrders(opts = {}) {
+        const silent = Boolean(opts.silent);
+        if (typeof API_MODE === 'undefined' || !API_MODE) return;
+        const token = getToken();
+        if (!token) return;
+        try {
+          const res = await fetch('/api/orders', {
+            headers: { 'Authorization': 'Bearer ' + token },
+            cache: 'no-store',
+          });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!data || !data.ok) return;
+          const orders = Array.isArray(data.orders) ? data.orders : [];
+          const unread = Number(data.unreadCount) || 0;
+
+          // 检测是否有新增订单或新增已发卡未读订单
+          const currentSet = new Set(orders.map((o) => `${o.orderNo}:${o.status}`));
+          if (lastUnreadCount !== null && unread > lastUnreadCount) {
+            const newest = orders.find((o) => !o.isRead);
+            if (newest && typeof showToast === 'function') {
+              showToast(`收到新订单：${newest.productName}（¥${Number(newest.amountCny || 0).toFixed(2)} · ${newest.status}）`);
+            }
+          } else if (lastSeenOrderNos !== null && orders.some((o) => !lastSeenOrderNos.has(`${o.orderNo}:${o.status}`) && !o.isRead)) {
+            const newest = orders.find((o) => !lastSeenOrderNos.has(`${o.orderNo}:${o.status}`) && !o.isRead);
+            if (newest && typeof showToast === 'function') {
+              showToast(`订单状态更新：${newest.productName}（${newest.status}）`);
+            }
+          }
+          lastUnreadCount = unread;
+          lastSeenOrderNos = currentSet;
+
+          cachedOrders = orders;
+          updateStats(data);
+          renderOrders();
+          const syncEl = document.getElementById('ordLastSyncText');
+          if (syncEl) syncEl.textContent = '上次同步：' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+          if (!silent && typeof showToast === 'function') showToast(`订单已刷新（共 ${orders.length} 条）`);
+        } catch (e) {}
+      }
+
+      function startAdminOrdersPolling() {
+        stopAdminOrdersPolling();
+        refreshAdminOrders({ silent: true });
+        ordersPollTimer = setInterval(() => {
+          refreshAdminOrders({ silent: true });
+        }, 15000);
+      }
+
+      function stopAdminOrdersPolling() {
+        if (ordersPollTimer) {
+          clearInterval(ordersPollTimer);
+          ordersPollTimer = null;
+        }
+        lastUnreadCount = null;
+        lastSeenOrderNos = null;
+      }
+
+      function exportOrdersCsv() {
+        if (!cachedOrders.length) {
+          if (typeof showToast === 'function') showToast('暂无订单可导出', 'info');
+          return;
+        }
+        const headers = ['订单号', '状态', '模式', '商品名称', '规格', '数量', '金额(元)', '支付方式', '联系方式', '备注', '发放卡密', '下单时间'];
+                const csvCell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
+        const rows = [headers.map(csvCell).join(',')];
+        for (const o of cachedOrders) {
+          rows.push([
+            o.orderNo, o.status, o.mode === 'live' ? '正式' : '虚拟', o.productName,
+            o.specName, o.qty, Number(o.amountCny || 0).toFixed(2), channelLabel(o.channel),
+            o.contact, o.note, o.cardKeys, o.createdAt,
+          ].map(csvCell).join(','));
+        }
+        const blob = new Blob(['﻿' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `星律晶选_订单记录_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      window.refreshAdminOrders = refreshAdminOrders;
+      window.startAdminOrdersPolling = startAdminOrdersPolling;
+      window.stopAdminOrdersPolling = stopAdminOrdersPolling;
+
+      window.addEventListener('DOMContentLoaded', () => {
+        const searchEl = document.getElementById('ordSearchInput');
+        if (searchEl) searchEl.addEventListener('input', renderOrders);
+
+        const refreshBtn = document.getElementById('ordRefreshBtn');
+        if (refreshBtn) refreshBtn.addEventListener('click', () => refreshAdminOrders({ silent: false }));
+
+        const readAllBtn = document.getElementById('ordMarkAllReadBtn');
+        if (readAllBtn) {
+          readAllBtn.addEventListener('click', async () => {
+            const token = getToken();
+            if (!token) return;
+            const res = await fetch('/api/orders/read', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+              body: JSON.stringify({}),
+            }).catch(() => null);
+            if (res && res.ok) {
+              await refreshAdminOrders({ silent: true });
+              if (typeof showToast === 'function') showToast('已将全部订单标为已读');
+            }
+          });
+        }
+
+        const exportBtn = document.getElementById('ordExportCsvBtn');
+        if (exportBtn) exportBtn.addEventListener('click', exportOrdersCsv);
+
+        const clearBtn = document.getElementById('ordClearAllBtn');
+        if (clearBtn) {
+          clearBtn.addEventListener('click', async () => {
+            if (!confirm('确定要清空全部订单记录吗？清空后无法恢复。')) return;
+            const token = getToken();
+            if (!token) return;
+            const res = await fetch('/api/orders/clear', {
+              method: 'POST',
+              headers: { 'Authorization': 'Bearer ' + token },
+            }).catch(() => null);
+            if (res && res.ok) {
+              await refreshAdminOrders({ silent: true });
+              if (typeof showToast === 'function') showToast('已清空全部订单记录', 'info');
+            }
+          });
+        }
+
+        const listEl = document.getElementById('adminOrdersList');
+        if (listEl) {
+          listEl.addEventListener('click', async (e) => {
+            const copyBtn = e.target.closest('[data-ord-copy]');
+            if (copyBtn) {
+              const txt = copyBtn.getAttribute('data-ord-copy') || '';
+              if (navigator.clipboard) {
+                navigator.clipboard.writeText(txt).then(() => {
+                  if (typeof showToast === 'function') showToast('已复制联系方式：' + txt);
+                }).catch(() => {});
+              }
+              return;
+            }
+            const readBtn = e.target.closest('[data-ord-read]');
+            if (readBtn) {
+              const orderNo = readBtn.getAttribute('data-ord-read');
+              const token = getToken();
+              if (!token || !orderNo) return;
+              const res = await fetch('/api/orders/read', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                body: JSON.stringify({ orderNo }),
+              }).catch(() => null);
+              if (res && res.ok) refreshAdminOrders({ silent: true });
+              return;
+            }
+            const delBtn = e.target.closest('[data-ord-del]');
+            if (delBtn) {
+              const orderNo = delBtn.getAttribute('data-ord-del');
+              if (!orderNo || !confirm(`确定删除订单 ${orderNo} 吗？`)) return;
+              const token = getToken();
+              if (!token) return;
+              const res = await fetch('/api/orders/' + encodeURIComponent(orderNo), {
+                method: 'DELETE',
+                headers: { 'Authorization': 'Bearer ' + token },
+              }).catch(() => null);
+              if (res && res.ok) {
+                await refreshAdminOrders({ silent: true });
+                if (typeof showToast === 'function') showToast('已删除订单 ' + orderNo, 'info');
+              }
+            }
           });
         }
       });

@@ -20,6 +20,8 @@ const PUBLIC_DIR = fs.existsSync(path.join(__dirname, 'public')) ? path.join(__d
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
 const CONFIG_FILE = path.join(DATA_DIR, 'store_config.json');
 const VAULT_FILE = path.join(DATA_DIR, 'cardkeys_vault.json');
+const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
+const MAX_ORDERS = 500;
 
 // 签名密钥：建议在 Railway Variables 配置 TOKEN_SECRET
 const TOKEN_SECRET = process.env.TOKEN_SECRET || crypto
@@ -248,6 +250,60 @@ function serveStaticFile(res, filePath) {
   fs.createReadStream(filePath).pipe(res);
 }
 
+
+function loadOrders() {
+  const data = readJsonFile(ORDERS_FILE, []);
+  return Array.isArray(data) ? data : [];
+}
+
+function saveOrders(list) {
+  const safeList = Array.isArray(list) ? list.slice(0, MAX_ORDERS) : [];
+  writeJsonAtomic(ORDERS_FILE, safeList);
+  return safeList;
+}
+
+function sanitizeOrderInput(body) {
+  const orderNo = String(body.orderNo || '').trim().slice(0, 64);
+  if (!orderNo) return null;
+  const qty = Math.max(1, Math.min(9999, parseInt(body.qty, 10) || 1));
+  const amountNum = Number(body.amountCny);
+  const amountCny = Number.isFinite(amountNum) && amountNum >= 0 ? Number(amountNum.toFixed(2)) : 0;
+  return {
+    orderNo,
+    productId: String(body.productId || '').trim().slice(0, 120),
+    productName: String(body.productName || '未命名商品').trim().slice(0, 200),
+    specName: String(body.specName || '').trim().slice(0, 120),
+    qty,
+    amountCny,
+    contact: String(body.contact || '').trim().slice(0, 200),
+    note: String(body.note || '').trim().slice(0, 500),
+    channel: String(body.channel || '').trim().slice(0, 64),
+    status: String(body.status || '待支付').trim().slice(0, 32),
+    mode: String(body.mode || 'demo').trim().slice(0, 32),
+    cardKeys: String(body.cardKeys || '').slice(0, 8000),
+    createdAt: String(body.createdAt || new Date().toLocaleString('zh-CN', { hour12: false })).trim().slice(0, 64),
+  };
+}
+
+function summarizeOrders(orders) {
+  let unreadCount = 0;
+  let paidCount = 0;
+  let totalAmountCny = 0;
+  for (const o of orders) {
+    if (!o.isRead) unreadCount++;
+    if (o.status === '已发卡' || o.status === '已完成') {
+      paidCount++;
+      totalAmountCny += Number(o.amountCny) || 0;
+    }
+  }
+  return {
+    totalCount: orders.length,
+    unreadCount,
+    paidCount,
+    totalAmountCny: Number(totalAmountCny.toFixed(2)),
+  };
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
@@ -270,6 +326,7 @@ const server = http.createServer(async (req, res) => {
         hasSavedConfig: fs.existsSync(CONFIG_FILE),
         vaultEncrypted: isVaultFileEncrypted(),
         bruteForceGuard: true,
+        ordersEnabled: true,
       });
     }
 
@@ -351,6 +408,83 @@ const server = http.createServer(async (req, res) => {
       }
       writeJsonAtomic(VAULT_FILE, encryptVault(nextVault));
       return sendJson(res, 200, { ok: true, encrypted: true, savedAt: new Date().toISOString() });
+    }
+
+
+    // 前台提交/更新订单记录（支持虚拟交易与真实交易）
+    if (pathname === '/api/orders' && method === 'POST') {
+      const body = await readBody(req);
+      const item = sanitizeOrderInput(body || {});
+      if (!item) {
+        return sendJson(res, 400, { ok: false, error: '缺少有效的订单号 orderNo' });
+      }
+      const orders = loadOrders();
+      const idx = orders.findIndex((o) => o && o.orderNo === item.orderNo);
+      const nowIso = new Date().toISOString();
+      if (idx >= 0) {
+        const prev = orders[idx];
+        const statusChangedToPaid = prev.status !== item.status && (item.status === '已发卡' || item.status === '已完成');
+        const updated = {
+          ...prev,
+          ...item,
+          cardKeys: item.cardKeys || prev.cardKeys || '',
+          isRead: statusChangedToPaid ? false : Boolean(prev.isRead),
+          serverCreatedAt: prev.serverCreatedAt || nowIso,
+          serverUpdatedAt: nowIso,
+        };
+        orders.splice(idx, 1);
+        orders.unshift(updated);
+      } else {
+        orders.unshift({
+          ...item,
+          isRead: false,
+          serverCreatedAt: nowIso,
+          serverUpdatedAt: nowIso,
+        });
+      }
+      saveOrders(orders);
+      return sendJson(res, 200, { ok: true, orderNo: item.orderNo, status: item.status });
+    }
+
+    // 管理员查看订单列表（必须鉴权）
+    if (pathname === '/api/orders' && method === 'GET') {
+      if (!requireAdmin(req, res)) return;
+      const orders = loadOrders();
+      return sendJson(res, 200, { ok: true, orders, ...summarizeOrders(orders) });
+    }
+
+    // 管理员标记订单已读（全部或单条）
+    if (pathname === '/api/orders/read' && method === 'POST') {
+      if (!requireAdmin(req, res)) return;
+      const body = await readBody(req).catch(() => ({}));
+      const targetNo = body && body.orderNo ? String(body.orderNo).trim() : '';
+      const orders = loadOrders().map((o) => {
+        if (!targetNo || o.orderNo === targetNo) {
+          return { ...o, isRead: true };
+        }
+        return o;
+      });
+      saveOrders(orders);
+      return sendJson(res, 200, { ok: true, ...summarizeOrders(orders) });
+    }
+
+    // 管理员清空全部订单
+    if (pathname === '/api/orders/clear' && method === 'POST') {
+      if (!requireAdmin(req, res)) return;
+      saveOrders([]);
+      return sendJson(res, 200, { ok: true, totalCount: 0, unreadCount: 0, paidCount: 0, totalAmountCny: 0 });
+    }
+
+    // 管理员删除单条订单
+    if (pathname.startsWith('/api/orders/') && method === 'DELETE') {
+      if (!requireAdmin(req, res)) return;
+      const orderNo = decodeURIComponent(pathname.slice('/api/orders/'.length)).trim();
+      if (!orderNo) {
+        return sendJson(res, 400, { ok: false, error: '无效的订单号' });
+      }
+      const orders = loadOrders().filter((o) => o && o.orderNo !== orderNo);
+      saveOrders(orders);
+      return sendJson(res, 200, { ok: true, ...summarizeOrders(orders) });
     }
 
     // 静态页面路由

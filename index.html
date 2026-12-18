@@ -1542,6 +1542,8 @@
             ? Math.min(...prod.specs.map((s) => Number(s.price) || 0))
             : 99;
           const rarityLabel = ssrRarityTags[idx % ssrRarityTags.length];
+          const rawOfficialUrl = String(prod.officialUrl || '').trim();
+          const safeOfficialUrl = /^https?:\/\//i.test(rawOfficialUrl) ? rawOfficialUrl : '';
           return `
             <article class="ssr-card overflow-hidden flex flex-col justify-between group">
               <div>
@@ -1595,10 +1597,18 @@
                   </div>
                   <div class="text-[9.5px] sm:text-[11px] text-slate-500 font-medium truncate">余量 ${Number(prod.stock || 0)} 件 · 秒发</div>
                 </div>
-                <button type="button" data-buy-id="${escapeHtml(prod.id)}" class="open-buy-drawer-btn prism-btn w-full sm:w-auto justify-center px-2.5 sm:px-4 py-2 sm:py-2.5 min-h-[36px] sm:min-h-[42px] whitespace-nowrap shrink-0 rounded-xl sm:rounded-2xl text-white text-xs sm:text-sm font-bold border border-white/60 inline-flex items-center gap-1.5">
-                  <span>${escapeHtml(buyBtnLabel)}</span>
-                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                </button>
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0">
+                  ${safeOfficialUrl
+                    ? `<a href="${escapeHtml(safeOfficialUrl)}" target="_blank" rel="noopener noreferrer" data-official-link="1" class="w-full sm:w-auto justify-center px-2.5 sm:px-3.5 py-1.5 sm:py-2.5 min-h-[34px] sm:min-h-[42px] whitespace-nowrap shrink-0 rounded-xl sm:rounded-2xl bg-white/85 hover:bg-purple-50 text-brand-700 border border-purple-200/90 text-xs sm:text-sm font-semibold inline-flex items-center gap-1 transition shadow-xs">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>官网下载</span>
+                      </a>`
+                    : ''}
+                  <button type="button" data-buy-id="${escapeHtml(prod.id)}" class="open-buy-drawer-btn prism-btn w-full sm:w-auto justify-center px-2.5 sm:px-4 py-2 sm:py-2.5 min-h-[36px] sm:min-h-[42px] whitespace-nowrap shrink-0 rounded-xl sm:rounded-2xl text-white text-xs sm:text-sm font-bold border border-white/60 inline-flex items-center gap-1.5">
+                    <span>${escapeHtml(buyBtnLabel)}</span>
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
               </div>
             </article>
           `;
@@ -1737,6 +1747,18 @@
       });
     }
 
+    function syncOrderToServer(orderObj) {
+      if (!orderObj || !orderObj.orderNo) return;
+      if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+      try {
+        fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(orderObj),
+        }).catch(() => {});
+      } catch (e) {}
+    }
+
     async function handleCreateOrder() {
       const prod = state.drawerProduct;
       if (!prod) return;
@@ -1777,6 +1799,7 @@
       }
 
       state.pendingOrder = { ...orderPayload, gatewayEndpoint: tx.endpoint, mode: tx.mode };
+      syncOrderToServer({ ...state.pendingOrder, status: '待支付' });
 
       // 更新收银台视图
       document.getElementById('payViewOrderNo').textContent = tx.orderNo || orderNo;
@@ -1903,6 +1926,7 @@
 
       state.orders.unshift(completedOrder);
       saveOrderHistory();
+      syncOrderToServer(completedOrder);
       renderGlobalBranding();
       renderProductsGrid();
 
