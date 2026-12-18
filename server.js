@@ -11,16 +11,28 @@ const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || '123');
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 15 * 1024 * 1024; // 15MB (支持 Base64 图片/Logo)
 
+// 登录防爆破配置：同一 IP 连续输错 5 次锁定 15 分钟
+const MAX_LOGIN_FAILS = 5;
+const LOGIN_LOCK_MS = 15 * 60 * 1000;
+const loginAttempts = new Map(); // ip -> { count, lockUntil }
+
 const PUBLIC_DIR = fs.existsSync(path.join(__dirname, 'public')) ? path.join(__dirname, 'public') : __dirname;
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
 const CONFIG_FILE = path.join(DATA_DIR, 'store_config.json');
 const VAULT_FILE = path.join(DATA_DIR, 'cardkeys_vault.json');
 
-// 签名密钥：建议在 Railway Variables 配置 TOKEN_SECRET；未配置时自动基于随机值 + 密码派生
+// 签名密钥：建议在 Railway Variables 配置 TOKEN_SECRET
 const TOKEN_SECRET = process.env.TOKEN_SECRET || crypto
   .createHash('sha256')
   .update(`prism_lite_secret::${ADMIN_PASSWORD}::${process.env.RAILWAY_PROJECT_ID || 'local'}`)
   .digest('hex');
+
+// 卡密库 AES-256-GCM 加密密钥（32 字节）
+// 建议在 Railway Variables 单独配置 VAULT_KEY（修改后请勿丢失，否则旧密文无法解密）
+const VAULT_ENC_KEY = crypto
+  .createHash('sha256')
+  .update(String(process.env.VAULT_KEY || process.env.TOKEN_SECRET || `prism_vault_key::${ADMIN_PASSWORD}::${process.env.RAILWAY_PROJECT_ID || 'local'}`))
+  .digest();
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
@@ -29,6 +41,83 @@ function safeEqualStr(a, b) {
   const bufB = Buffer.from(String(b || ''), 'utf8');
   if (bufA.length !== bufB.length) return false;
   return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) {
+    return fwd.split(',')[0].trim();
+  }
+  return (req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+function checkLoginLock(ip) {
+  const rec = loginAttempts.get(ip);
+  if (!rec) return { locked: false, remainMin: 0 };
+  if (rec.lockUntil && Date.now() < rec.lockUntil) {
+    const remainMin = Math.max(1, Math.ceil((rec.lockUntil - Date.now()) / 60000));
+    return { locked: true, remainMin };
+  }
+  if (rec.lockUntil && Date.now() >= rec.lockUntil) {
+    loginAttempts.delete(ip);
+  }
+  return { locked: false, remainMin: 0 };
+}
+
+function recordLoginFail(ip) {
+  const rec = loginAttempts.get(ip) || { count: 0, lockUntil: 0 };
+  rec.count += 1;
+  if (rec.count >= MAX_LOGIN_FAILS) {
+    rec.lockUntil = Date.now() + LOGIN_LOCK_MS;
+    rec.count = 0;
+  }
+  loginAttempts.set(ip, rec);
+  return rec;
+}
+
+function clearLoginFail(ip) {
+  loginAttempts.delete(ip);
+}
+
+function encryptVault(obj) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', VAULT_ENC_KEY, iv);
+  const plaintext = Buffer.from(JSON.stringify(obj), 'utf8');
+  const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return {
+    enc: 'aes-256-gcm',
+    v: 1,
+    iv: iv.toString('base64'),
+    tag: tag.toString('base64'),
+    data: encrypted.toString('base64'),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function decryptVault(envelope) {
+  if (!envelope || typeof envelope !== 'object') return {};
+  // 兼容旧版明文 JSON（下次保存会自动升级为密文）
+  if (envelope.enc !== 'aes-256-gcm' || !envelope.iv || !envelope.tag || !envelope.data) {
+    return envelope;
+  }
+  const iv = Buffer.from(envelope.iv, 'base64');
+  const tag = Buffer.from(envelope.tag, 'base64');
+  const ciphertext = Buffer.from(envelope.data, 'base64');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', VAULT_ENC_KEY, iv);
+  decipher.setAuthTag(tag);
+  const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+  return JSON.parse(decrypted.toString('utf8'));
+}
+
+function isVaultFileEncrypted() {
+  try {
+    if (!fs.existsSync(VAULT_FILE)) return true;
+    const raw = JSON.parse(fs.readFileSync(VAULT_FILE, 'utf8'));
+    return raw && raw.enc === 'aes-256-gcm';
+  } catch {
+    return false;
+  }
 }
 
 function signToken(payload) {
@@ -165,7 +254,6 @@ const server = http.createServer(async (req, res) => {
     const pathname = decodeURIComponent(parsedUrl.pathname);
     const method = (req.method || 'GET').toUpperCase();
 
-    // CORS 预检（同域部署时无需跨域，仅保留安全默认）
     if (method === 'OPTIONS') {
       res.writeHead(204);
       res.end();
@@ -180,6 +268,8 @@ const server = http.createServer(async (req, res) => {
         dataDir: path.basename(DATA_DIR),
         uptimeSec: Math.round(process.uptime()),
         hasSavedConfig: fs.existsSync(CONFIG_FILE),
+        vaultEncrypted: isVaultFileEncrypted(),
+        bruteForceGuard: true,
       });
     }
 
@@ -189,12 +279,29 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, config });
     }
 
-    // 管理员登录
+    // 管理员登录（含防爆破限流：连续输错 5 次锁定 15 分钟）
     if (pathname === '/api/auth/login' && method === 'POST') {
+      const ip = getClientIp(req);
+      const lock = checkLoginLock(ip);
+      if (lock.locked) {
+        return sendJson(res, 429, {
+          ok: false,
+          error: `连续输错次数过多，已临时锁定，请约 ${lock.remainMin} 分钟后再试`,
+        });
+      }
       const body = await readBody(req);
       if (!safeEqualStr(body.password, ADMIN_PASSWORD)) {
-        return sendJson(res, 401, { ok: false, error: '管理密码错误' });
+        const rec = recordLoginFail(ip);
+        if (rec.lockUntil && Date.now() < rec.lockUntil) {
+          return sendJson(res, 429, {
+            ok: false,
+            error: '连续输错已达 5 次，已临时锁定 15 分钟',
+          });
+        }
+        const left = Math.max(0, MAX_LOGIN_FAILS - rec.count);
+        return sendJson(res, 401, { ok: false, error: `管理密码错误（还可尝试 ${left} 次）` });
       }
+      clearLoginFail(ip);
       const token = signToken({ role: 'admin', exp: Date.now() + TOKEN_TTL_MS });
       return sendJson(res, 200, { ok: true, token, expiresInMs: TOKEN_TTL_MS });
     }
@@ -221,11 +328,18 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, savedAt: new Date().toISOString() });
     }
 
-    // 隔离卡密库读写（必须鉴权，前台永远不可访问）
+    // 隔离卡密库读写（必须鉴权 + AES-256-GCM 加密落盘）
     if (pathname === '/api/vault' && method === 'GET') {
       if (!requireAdmin(req, res)) return;
-      const vault = readJsonFile(VAULT_FILE, {});
-      return sendJson(res, 200, { ok: true, vault });
+      const envelope = readJsonFile(VAULT_FILE, null);
+      if (!envelope) return sendJson(res, 200, { ok: true, vault: {} });
+      try {
+        const vault = decryptVault(envelope);
+        return sendJson(res, 200, { ok: true, vault });
+      } catch (err) {
+        console.error('[ERROR] Vault decrypt failed:', err.message);
+        return sendJson(res, 500, { ok: false, error: '卡密库解密失败，请确认 VAULT_KEY / TOKEN_SECRET 未变动' });
+      }
     }
 
     if (pathname === '/api/vault' && (method === 'PUT' || method === 'POST')) {
@@ -235,8 +349,8 @@ const server = http.createServer(async (req, res) => {
       if (!nextVault || typeof nextVault !== 'object' || Array.isArray(nextVault)) {
         return sendJson(res, 400, { ok: false, error: '无效的卡密库数据' });
       }
-      writeJsonAtomic(VAULT_FILE, nextVault);
-      return sendJson(res, 200, { ok: true, savedAt: new Date().toISOString() });
+      writeJsonAtomic(VAULT_FILE, encryptVault(nextVault));
+      return sendJson(res, 200, { ok: true, encrypted: true, savedAt: new Date().toISOString() });
     }
 
     // 静态页面路由
@@ -247,7 +361,7 @@ const server = http.createServer(async (req, res) => {
       return serveStaticFile(res, path.join(PUBLIC_DIR, 'admin.html'));
     }
 
-    // 其他 public 静态资源（防路径穿越）
+    // 其他静态资源（防路径穿越）
     const safeRel = path.normalize(pathname).replace(/^(\.\.[/\\])+/, '');
     const target = path.join(PUBLIC_DIR, safeRel);
     return serveStaticFile(res, target);
@@ -263,7 +377,8 @@ server.listen(PORT, HOST, () => {
   console.log(`  前台官网: http://localhost:${PORT}/`);
   console.log(`  独立后台: http://localhost:${PORT}/admin`);
   console.log(`  数据目录: ${DATA_DIR}`);
+  console.log('  安全防护: 登录防爆破(5次/15分钟) + 卡密库 AES-256-GCM 加密落盘');
   if (ADMIN_PASSWORD === '123') {
-    console.log('  [安全提醒] 当前使用默认临时密码 123，正式部署到 Railway 时请在 Variables 设置强密码 ADMIN_PASSWORD');
+    console.log('  [安全提醒] 当前使用默认临时密码 123，正式上线请在 Railway Variables 设置强密码 ADMIN_PASSWORD');
   }
 });
