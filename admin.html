@@ -414,6 +414,9 @@
           <button type="button" data-admin-tab="macrental" class="admin-tab-btn shrink-0 whitespace-nowrap px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
             6. 实体机出租
           </button>
+          <button type="button" data-admin-tab="notify" class="admin-tab-btn shrink-0 whitespace-nowrap px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+            7. 消息推送
+          </button>
         </div>
 
         <!-- Tab 1: 前台所有展示板块画面与文字自定义管理 -->
@@ -687,6 +690,10 @@
               <button type="button" data-admin-filter="all" class="admin-prod-filter-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-brand-600 text-white transition">全部 (0)</button>
               <button type="button" data-admin-filter="on" class="admin-prod-filter-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 transition">已上架 (0)</button>
               <button type="button" data-admin-filter="off" class="admin-prod-filter-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 transition">未上架 (0)</button>
+            </div>
+            <div class="text-[11px] text-slate-400 mb-1.5 flex items-center justify-between px-0.5">
+              <span>点右侧 ↑ ↓ 顶 即可调整前台默认排序</span>
+              <span class="text-brand-600 font-medium">实时保存</span>
             </div>
             <div id="adminProductList" class="space-y-2 max-h-[55vh] lg:max-h-[540px] overflow-y-auto custom-scrollbar pr-1"></div>
           </div>
@@ -1110,59 +1117,6 @@
             </div>
           </div>
 
-          <!-- 新订单即时推送设置（折叠卡片） -->
-          <details id="ordNotifyPanel" class="rounded-2xl border border-purple-200 bg-purple-50/45 overflow-hidden">
-            <summary class="cursor-pointer select-none px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold text-purple-900">
-              <span>🔔 新订单即时推送提醒（微信 / 企业微信 / 纸飞机）—— 关掉网页也能收消息</span>
-              <span id="ordNotifyStatusTag" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-purple-200 text-purple-600">点击配置</span>
-            </summary>
-            <div class="px-4 pb-4 pt-2 border-t border-purple-100 bg-white/85 space-y-3 text-xs">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
-                  <input id="ntEnabled" type="checkbox" class="w-4 h-4 accent-brand-600" checked />
-                  启用服务端新订单/预约实时推送
-                </label>
-                <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
-                  <input id="ordSoundToggle" type="checkbox" class="w-4 h-4 accent-brand-600" checked />
-                  网页打开时播放提示音
-                </label>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label class="block font-semibold text-slate-700 mb-1">企业微信群机器人 Webhook（推荐）</label>
-                  <input id="ntWecomWebhook" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=..." />
-                </div>
-                <div>
-                  <label class="block font-semibold text-slate-700 mb-1">PushPlus 微信推送 Token（个人微信直收）</label>
-                  <input id="ntPushplusToken" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" placeholder="填写 pushplus.plus 获取的 token" />
-                </div>
-                <div>
-                  <label class="block font-semibold text-slate-700 mb-1">Server酱 SendKey（个人微信备选）</label>
-                  <input id="ntServerchanKey" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" placeholder="SCT..." />
-                </div>
-                <div>
-                  <label class="block font-semibold text-slate-700 mb-1">自定义 Webhook URL（飞书 / 钉钉 / 自建）</label>
-                  <input id="ntCustomWebhook" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" placeholder="https://..." />
-                </div>
-                <div>
-                  <label class="block font-semibold text-slate-700 mb-1">Telegram Bot Token（可选）</label>
-                  <input id="ntTgBotToken" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" placeholder="123456:ABC-DEF..." />
-                </div>
-                <div>
-                  <label class="block font-semibold text-slate-700 mb-1">Telegram Chat ID（可选）</label>
-                  <input id="ntTgChatId" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" placeholder="你的用户或群组 ID" />
-                </div>
-              </div>
-              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <span class="text-[11px] text-slate-500">所有推送密钥仅加密保存在服务器端，不会暴露给前台访客。</span>
-                <div class="flex items-center gap-2">
-                  <button type="button" id="ntTestBtn" class="px-3.5 py-2 rounded-xl bg-white border border-purple-200 hover:bg-purple-50 text-purple-700 font-semibold transition">发送测试消息</button>
-                  <button type="button" id="ntSaveBtn" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold transition">保存推送配置</button>
-                </div>
-              </div>
-              <div id="ntTestResult" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-[11px] text-slate-700 space-y-1"></div>
-            </div>
-          </details>
 
           <div class="text-[11px] text-slate-500 flex items-center justify-between gap-2 px-1">
             <span>后台保持登录后每 15 秒自动检测新订单并弹窗提醒（含前台虚拟测试下单与实体机预约）。</span>
@@ -1250,6 +1204,64 @@
             <button type="button" id="mrResetDefaultBtn" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">恢复默认模板</button>
             <button type="button" id="mrSaveBtn" class="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">保存实体机出租板块</button>
           </div>
+        </div>
+
+        <!-- Tab 7: 独立新订单即时消息推送配置 -->
+        <div id="adminTabNotify" class="hidden mt-5 bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/90 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">新订单即时推送提醒（独立配置）</h3>
+              <p class="text-xs text-slate-500 mt-0.5">支持微信 / 企业微信 / 纸飞机 / 自定义 Webhook，关闭网页也能第一时间收到新订单与实体机预约通知。</p>
+            </div>
+            <span id="ordNotifyStatusTag" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-50 border border-purple-200 text-purple-700">未配置渠道</span>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 border border-slate-200/80 px-4 py-3 text-xs">
+            <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+              <input id="ntEnabled" type="checkbox" class="w-4 h-4 accent-brand-600" checked />
+              启用服务端新订单 / 预约实时推送
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+              <input id="ordSoundToggle" type="checkbox" class="w-4 h-4 accent-brand-600" checked />
+              后台网页打开时播放提示音
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">企业微信群机器人 Webhook（推荐）</label>
+              <input id="ntWecomWebhook" type="text" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs" placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=..." />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">PushPlus 微信推送 Token（个人微信直收）</label>
+              <input id="ntPushplusToken" type="text" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs" placeholder="填写 pushplus.plus 获取的 token" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Server酱 SendKey（个人微信备选）</label>
+              <input id="ntServerchanKey" type="text" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs" placeholder="SCT..." />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">自定义 Webhook URL（飞书 / 钉钉 / 自建）</label>
+              <input id="ntCustomWebhook" type="text" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs" placeholder="https://..." />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Telegram Bot Token（可选）</label>
+              <input id="ntTgBotToken" type="text" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs" placeholder="123456:ABC-DEF..." />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Telegram Chat ID（可选）</label>
+              <input id="ntTgChatId" type="text" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs" placeholder="你的用户或群组 ID" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+            <span class="text-[11px] text-slate-500">所有推送密钥仅独立保存在服务器端，不会暴露给前台访客，也不混入订单列表。</span>
+            <div class="flex items-center gap-2">
+              <button type="button" id="ntTestBtn" class="px-4 py-2 rounded-xl bg-white border border-purple-200 hover:bg-purple-50 text-purple-700 text-xs font-semibold transition">发送测试消息</button>
+              <button type="button" id="ntSaveBtn" class="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">保存推送配置</button>
+            </div>
+          </div>
+          <div id="ntTestResult" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-700 space-y-1"></div>
         </div>
       </div>
     </section>
@@ -2177,6 +2189,9 @@
       const _mrTabEl = document.getElementById('adminTabMacRental');
       if (_mrTabEl) _mrTabEl.classList.toggle('hidden', tabName !== 'macrental');
       if (tabName === 'macrental' && typeof window.loadMacRentalIntoAdminForm === 'function') window.loadMacRentalIntoAdminForm();
+      const _ntTabEl = document.getElementById('adminTabNotify');
+      if (_ntTabEl) _ntTabEl.classList.toggle('hidden', tabName !== 'notify');
+      if (tabName === 'notify' && typeof window.loadNotifyConfigIntoAdmin === 'function') window.loadNotifyConfigIntoAdmin();
 
       document.querySelectorAll('.admin-tab-btn').forEach((btn) => {
         const isCurrent = btn.getAttribute('data-admin-tab') === tabName;
@@ -2215,29 +2230,41 @@
       }
 
       container.innerHTML = visibleProds
-        .map((p) => {
+        .map((p, vIdx) => {
           const active = p.id === state.editingProductId;
           const isOn = p.onShelf !== false;
           const minPrice = p.specs && p.specs.length ? Math.min(...p.specs.map((s) => Number(s.price))) : 0;
+          const realIdx = allProds.findIndex((x) => x.id === p.id);
           const badgeHtml = isOn
             ? '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold shrink-0">已上架</span>'
             : '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-semibold shrink-0">未上架</span>';
+          const isFirst = vIdx === 0;
+          const isLast = vIdx === visibleProds.length - 1;
           return `
-            <button type="button" data-admin-prod="${escapeHtml(p.id)}" class="admin-prod-item w-full p-2.5 rounded-xl border text-left flex items-center gap-3 transition ${
+            <div data-admin-prod-wrap="${escapeHtml(p.id)}" class="w-full p-2 rounded-xl border flex items-center gap-2 transition ${
             active ? 'bg-white border-brand-500 shadow-xs' : 'bg-white/60 border-slate-200 hover:bg-white'
           }">
-              <div class="relative w-12 h-10 rounded-lg overflow-hidden shrink-0 border border-slate-100 bg-purple-50">
-                <img src="${escapeHtml(resolveProductImage(p))}" alt="" class="w-full h-full object-cover" style="${p.imageFilter ? 'filter:' + escapeHtml(p.imageFilter) + ';' : ''}" />
-                ${renderLogoOverlayHtml(p, true)}
-              </div>
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center justify-between gap-1.5">
-                  <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(p.name)}</div>
-                  ${badgeHtml}
+              <button type="button" data-admin-prod="${escapeHtml(p.id)}" class="admin-prod-item flex-1 min-w-0 text-left flex items-center gap-2.5">
+                <div class="relative w-11 h-9 rounded-lg overflow-hidden shrink-0 border border-slate-100 bg-purple-50">
+                  <img src="${escapeHtml(resolveProductImage(p))}" alt="" class="w-full h-full object-cover" style="${p.imageFilter ? 'filter:' + escapeHtml(p.imageFilter) + ';' : ''}" />
+                  ${renderLogoOverlayHtml(p, true)}
                 </div>
-                <div class="text-[11px] text-slate-500 mt-0.5">¥${minPrice} 起 · 库存 ${p.stock}</div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-1">
+                    <div class="text-xs font-bold text-slate-900 truncate"><span class="text-slate-400 font-semibold mr-1">#${realIdx + 1}</span>${escapeHtml(p.name)}</div>
+                    ${badgeHtml}
+                  </div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">¥${minPrice} 起 · 库存 ${p.stock}</div>
+                </div>
+              </button>
+              <div class="flex flex-col gap-0.5 shrink-0">
+                <div class="flex items-center gap-0.5">
+                  <button type="button" data-move-prod="${escapeHtml(p.id)}" data-move-dir="top" ${isFirst ? 'disabled' : ''} title="置顶" class="prod-move-btn px-1.5 py-0.5 rounded bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/80 text-[10px] font-bold disabled:opacity-30 disabled:pointer-events-none transition">顶</button>
+                  <button type="button" data-move-prod="${escapeHtml(p.id)}" data-move-dir="up" ${isFirst ? 'disabled' : ''} title="上移" class="prod-move-btn px-1.5 py-0.5 rounded bg-slate-50 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[10px] font-bold disabled:opacity-30 disabled:pointer-events-none transition">↑</button>
+                  <button type="button" data-move-prod="${escapeHtml(p.id)}" data-move-dir="down" ${isLast ? 'disabled' : ''} title="下移" class="prod-move-btn px-1.5 py-0.5 rounded bg-slate-50 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[10px] font-bold disabled:opacity-30 disabled:pointer-events-none transition">↓</button>
+                </div>
               </div>
-            </button>
+            </div>
           `;
         })
         .join('');
@@ -2245,6 +2272,43 @@
       container.querySelectorAll('.admin-prod-item').forEach((btn) => {
         btn.addEventListener('click', () => {
           loadProductIntoAdminForm(btn.getAttribute('data-admin-prod'));
+        });
+      });
+
+      container.querySelectorAll('.prod-move-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = btn.getAttribute('data-move-prod');
+          const dir = btn.getAttribute('data-move-dir');
+          const list = state.config.products || [];
+          const visIdx = visibleProds.findIndex((x) => x.id === id);
+          const realIdx = list.findIndex((x) => x.id === id);
+          if (realIdx === -1 || visIdx === -1) return;
+          if (dir === 'top') {
+            if (realIdx === 0) return;
+            const [item] = list.splice(realIdx, 1);
+            list.unshift(item);
+          } else if (dir === 'up' && visIdx > 0) {
+            const peerId = visibleProds[visIdx - 1].id;
+            const peerRealIdx = list.findIndex((x) => x.id === peerId);
+            if (peerRealIdx === -1) return;
+            const tmp = list[peerRealIdx];
+            list[peerRealIdx] = list[realIdx];
+            list[realIdx] = tmp;
+          } else if (dir === 'down' && visIdx < visibleProds.length - 1) {
+            const peerId = visibleProds[visIdx + 1].id;
+            const peerRealIdx = list.findIndex((x) => x.id === peerId);
+            if (peerRealIdx === -1) return;
+            const tmp = list[peerRealIdx];
+            list[peerRealIdx] = list[realIdx];
+            list[realIdx] = tmp;
+          } else {
+            return;
+          }
+          list.forEach((item, i) => { item.sortOrder = i; });
+          saveStoreConfig();
+          renderAdminProductList();
+          if (typeof showToast === 'function') showToast(dir === 'top' ? '商品已置顶并同步前台排序' : '商品排序已更新并保存');
         });
       });
     }
@@ -3813,7 +3877,11 @@
               <option value="soldout" ${d.status === 'soldout' ? 'selected' : ''}>售罄</option>
             </select>
             <input type="text" class="mr-dev-statustxt sm:col-span-3 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" value="${esc(d.statusText || (d.status === 'soldout' ? '售罄' : '在线开通'))}" placeholder="状态文案" />
-            <button type="button" class="mr-del-row sm:col-span-2 px-2 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 text-xs font-semibold">删除</button>
+            <div class="sm:col-span-2 flex items-center gap-1">
+              <button type="button" class="mr-move-up px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-bold" title="上移">↑</button>
+              <button type="button" class="mr-move-down px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-bold" title="下移">↓</button>
+              <button type="button" class="mr-del-row flex-1 px-2 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 text-xs font-semibold">删除</button>
+            </div>
           </div>
           <input type="text" class="mr-dev-desc w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" value="${esc(d.desc || '')}" placeholder="机型配置说明（显示在标题下方）" />
         `;
@@ -3831,7 +3899,11 @@
           <input type="number" step="0.01" min="0" class="mr-ad-price sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" value="${esc(a.monthlyPrice == null ? 0 : a.monthlyPrice)}" placeholder="月价(元)" />
           <input type="text" class="mr-ad-badge sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" value="${esc(a.badge || '')}" placeholder="角标(如 含KYC)" />
           <input type="text" class="mr-ad-desc sm:col-span-3 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" value="${esc(a.desc || '')}" placeholder="说明文案" />
-          <button type="button" class="mr-del-row sm:col-span-2 px-2 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 text-xs font-semibold">删除</button>
+          <div class="sm:col-span-2 flex items-center gap-1">
+            <button type="button" class="mr-move-up px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-bold" title="上移">↑</button>
+            <button type="button" class="mr-move-down px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-bold" title="下移">↓</button>
+            <button type="button" class="mr-del-row flex-1 px-2 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 text-xs font-semibold">删除</button>
+          </div>
         `;
         wrap.appendChild(row);
       }
@@ -3842,6 +3914,13 @@
         wrap.innerHTML = terms.map((t) => `
           <div class="mr-term-row rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 space-y-1.5">
             <input type="hidden" class="mr-tm-id" value="${esc(t.id)}" />
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[10px] font-semibold text-slate-400">租期排序</span>
+              <div class="flex items-center gap-1">
+                <button type="button" class="mr-move-up px-1.5 py-0.5 rounded border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-[10px] font-bold" title="前移">↑</button>
+                <button type="button" class="mr-move-down px-1.5 py-0.5 rounded border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-[10px] font-bold" title="后移">↓</button>
+              </div>
+            </div>
             <div class="grid grid-cols-2 gap-1.5">
               <input type="text" class="mr-tm-label px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold" value="${esc(t.label)}" placeholder="名称" />
               <input type="number" min="1" class="mr-tm-months px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs" value="${esc(t.months)}" placeholder="月数" />
@@ -3958,6 +4037,24 @@
             if (del) {
               const row = del.closest('.mr-dev-row, .mr-addon-row');
               if (row) row.remove();
+              return;
+            }
+            const up = e.target.closest('.mr-move-up');
+            if (up) {
+              const row = up.closest('.mr-dev-row, .mr-addon-row, .mr-term-row');
+              if (row && row.previousElementSibling) {
+                row.parentElement.insertBefore(row, row.previousElementSibling);
+                if (typeof showToast === 'function') showToast('已上移，点击「保存实体机出租板块」后同步前台');
+              }
+              return;
+            }
+            const down = e.target.closest('.mr-move-down');
+            if (down) {
+              const row = down.closest('.mr-dev-row, .mr-addon-row, .mr-term-row');
+              if (row && row.nextElementSibling) {
+                row.parentElement.insertBefore(row.nextElementSibling, row);
+                if (typeof showToast === 'function') showToast('已下移，点击「保存实体机出租板块」后同步前台');
+              }
             }
           });
         }

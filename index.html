@@ -526,15 +526,21 @@
             <h2 id="shopTitleEl" class="text-lg sm:text-2xl font-extrabold text-slate-900 mt-0.5">梦幻星钻 AI 生产力严选卡池</h2>
           </div>
           <div class="grid grid-cols-12 sm:flex sm:flex-row items-stretch sm:items-center gap-2">
-            <div class="relative col-span-7">
+            <div class="relative col-span-12 sm:col-span-auto">
               <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-              <input id="productSearchInput" type="text" placeholder="搜索 GPT / Claude..." class="w-full sm:w-60 pl-8 pr-2.5 py-1.5 sm:py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <input id="productSearchInput" type="text" placeholder="搜索 GPT / Claude / Cursor..." class="w-full sm:w-52 pl-8 pr-2.5 py-1.5 sm:py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
             </div>
-            <select id="deliveryFilterSelect" class="col-span-5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <select id="deliveryFilterSelect" class="col-span-6 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
               <option value="all">全部交付方式</option>
               <option value="自动秒发卡密">自动秒发卡密</option>
               <option value="官方账号代充">官方账号代充</option>
               <option value="成品独享号秒发">成品独享号秒发</option>
+            </select>
+            <select id="productSortSelect" class="col-span-6 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="default">默认推荐排序</option>
+              <option value="price_asc">价格从低到高</option>
+              <option value="price_desc">价格从高到低</option>
+              <option value="stock_desc">库存余量最多</option>
             </select>
           </div>
         </div>
@@ -1510,6 +1516,7 @@
       orders: loadOrderHistory(),
       filterCategory: 'all',
       filterDelivery: 'all',
+      sortBy: 'default',
       searchKeyword: '',
       adminOpen: false,
       adminActiveTab: 'storefront',
@@ -1725,6 +1732,23 @@
           p.badge.toLowerCase().includes(kw);
         return matchCat && matchDel && matchKw;
       });
+
+      const getMinPrice = (prod) => (prod.specs && prod.specs.length ? Math.min(...prod.specs.map((s) => Number(s.price) || 0)) : 0);
+      const sortMode = state.sortBy || 'default';
+      if (sortMode === 'price_asc') {
+        filtered.sort((a, b) => getMinPrice(a) - getMinPrice(b));
+      } else if (sortMode === 'price_desc') {
+        filtered.sort((a, b) => getMinPrice(b) - getMinPrice(a));
+      } else if (sortMode === 'stock_desc') {
+        filtered.sort((a, b) => (Number(b.stock) || 0) - (Number(a.stock) || 0));
+      } else {
+        const orderIndex = new Map((state.config.products || []).map((p, i) => [p.id, i]));
+        filtered.sort((a, b) => {
+          const oa = Number.isFinite(Number(a.sortOrder)) ? Number(a.sortOrder) : (orderIndex.get(a.id) ?? 0);
+          const ob = Number.isFinite(Number(b.sortOrder)) ? Number(b.sortOrder) : (orderIndex.get(b.id) ?? 0);
+          return oa - ob;
+        });
+      }
 
       if (filtered.length === 0) {
         grid.innerHTML = '';
@@ -2570,13 +2594,22 @@
         state.filterDelivery = e.target.value;
         renderProductsGrid();
       });
+      const _sortSelEl = document.getElementById('productSortSelect');
+      if (_sortSelEl) {
+        _sortSelEl.addEventListener('change', (e) => {
+          state.sortBy = e.target.value;
+          renderProductsGrid();
+        });
+      }
 
       document.getElementById('resetFilterBtn').addEventListener('click', () => {
         state.filterCategory = 'all';
         state.filterDelivery = 'all';
         state.searchKeyword = '';
         document.getElementById('productSearchInput').value = '';
+        state.sortBy = 'default';
         document.getElementById('deliveryFilterSelect').value = 'all';
+        const _rs = document.getElementById('productSortSelect'); if (_rs) _rs.value = 'default';
         document.querySelector('[data-cat="all"]').click();
       });
 
