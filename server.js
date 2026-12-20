@@ -21,6 +21,7 @@ const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data
 const CONFIG_FILE = path.join(DATA_DIR, 'store_config.json');
 const VAULT_FILE = path.join(DATA_DIR, 'cardkeys_vault.json');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
+const NOTIFY_FILE = path.join(DATA_DIR, 'notify_config.json');
 const MAX_ORDERS = 500;
 
 // 签名密钥：建议在 Railway Variables 配置 TOKEN_SECRET
@@ -304,6 +305,125 @@ function summarizeOrders(orders) {
   };
 }
 
+
+function loadNotifyConfig() {
+  const def = {
+    enabled: true,
+    wecomWebhook: '',
+    pushplusToken: '',
+    serverchanSendKey: '',
+    tgBotToken: '',
+    tgChatId: '',
+    customWebhookUrl: '',
+  };
+  const raw = readJsonFile(NOTIFY_FILE, null);
+  if (!raw || typeof raw !== 'object') return def;
+  return {
+    enabled: raw.enabled !== false,
+    wecomWebhook: String(raw.wecomWebhook || '').trim(),
+    pushplusToken: String(raw.pushplusToken || '').trim(),
+    serverchanSendKey: String(raw.serverchanSendKey || '').trim(),
+    tgBotToken: String(raw.tgBotToken || '').trim(),
+    tgChatId: String(raw.tgChatId || '').trim(),
+    customWebhookUrl: String(raw.customWebhookUrl || '').trim(),
+  };
+}
+
+function saveNotifyConfig(input) {
+  const clean = {
+    enabled: input.enabled !== false,
+    wecomWebhook: String(input.wecomWebhook || '').trim().slice(0, 500),
+    pushplusToken: String(input.pushplusToken || '').trim().slice(0, 200),
+    serverchanSendKey: String(input.serverchanSendKey || '').trim().slice(0, 200),
+    tgBotToken: String(input.tgBotToken || '').trim().slice(0, 200),
+    tgChatId: String(input.tgChatId || '').trim().slice(0, 100),
+    customWebhookUrl: String(input.customWebhookUrl || '').trim().slice(0, 500),
+  };
+  writeJsonAtomic(NOTIFY_FILE, clean);
+  return clean;
+}
+
+function formatOrderNotifyText(order, isPaidUpdate) {
+  const head = isPaidUpdate ? '【订单已发卡/完成】' : '【收到新订单/预约】';
+  const lines = [
+    head,
+    `订单号：${order.orderNo}`,
+    `商品：${order.productName}`,
+    order.specName ? `规格：${order.specName}` : '',
+    `数量/金额：${order.qty} 件 / ¥${Number(order.amountCny || 0).toFixed(2)}`,
+    `状态：${order.status}${order.mode === 'live' ? '' : '（虚拟测试）'}`,
+    `联系方式：${order.contact || '未填写'}`,
+    order.note ? `备注：${order.note}` : '',
+    `时间：${order.createdAt || new Date().toLocaleString('zh-CN', { hour12: false })}`,
+  ].filter(Boolean);
+  return lines.join('\n');
+}
+
+async function postJsonWithTimeout(url, payload, timeoutMs = 6000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: ctrl.signal,
+    });
+    const text = await resp.text().catch(() => '');
+    return { ok: resp.ok, status: resp.status, detail: text.slice(0, 160) };
+  } catch (err) {
+    return { ok: false, status: 0, detail: err.message || 'network error' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function dispatchOrderNotifications(title, text, orderObj) {
+  const cfg = loadNotifyConfig();
+  if (!cfg.enabled) return [];
+  const tasks = [];
+
+  if (/^https?:\/\//i.test(cfg.wecomWebhook)) {
+    tasks.push(
+      postJsonWithTimeout(cfg.wecomWebhook, { msgtype: 'text', text: { content: text } })
+        .then((r) => ({ channel: '企业微信机器人', ...r }))
+    );
+  }
+  if (cfg.pushplusToken) {
+    tasks.push(
+      postJsonWithTimeout('https://www.pushplus.plus/send', {
+        token: cfg.pushplusToken,
+        title,
+        content: text.replace(/\n/g, '<br/>'),
+        template: 'html',
+      }).then((r) => ({ channel: 'PushPlus 微信推送', ...r }))
+    );
+  }
+  if (cfg.serverchanSendKey) {
+    const scUrl = `https://sctapi.ftqq.com/${encodeURIComponent(cfg.serverchanSendKey)}.send`;
+    tasks.push(
+      postJsonWithTimeout(scUrl, { title, desp: text })
+        .then((r) => ({ channel: 'Server酱', ...r }))
+    );
+  }
+  if (cfg.tgBotToken && cfg.tgChatId) {
+    const tgUrl = `https://api.telegram.org/bot${encodeURIComponent(cfg.tgBotToken)}/sendMessage`;
+    tasks.push(
+      postJsonWithTimeout(tgUrl, { chat_id: cfg.tgChatId, text })
+        .then((r) => ({ channel: 'Telegram 机器人', ...r }))
+    );
+  }
+  if (/^https?:\/\//i.test(cfg.customWebhookUrl)) {
+    tasks.push(
+      postJsonWithTimeout(cfg.customWebhookUrl, { title, text, order: orderObj || null })
+        .then((r) => ({ channel: '自定义 Webhook', ...r }))
+    );
+  }
+
+  if (!tasks.length) return [];
+  return Promise.all(tasks);
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
@@ -327,6 +447,7 @@ const server = http.createServer(async (req, res) => {
         vaultEncrypted: isVaultFileEncrypted(),
         bruteForceGuard: true,
         ordersEnabled: true,
+        notifyEnabled: true,
       });
     }
 
@@ -443,6 +564,12 @@ const server = http.createServer(async (req, res) => {
         });
       }
       saveOrders(orders);
+      const shouldPush = idx < 0 || (orders[0] && orders[0].status !== undefined && idx >= 0 && (item.status === '已发卡' || item.status === '已完成'));
+      if (shouldPush) {
+        const pushText = formatOrderNotifyText(orders[0] || item, idx >= 0);
+        const pushTitle = idx >= 0 ? `订单完成：${item.productName}` : `新订单：${item.productName}`;
+        dispatchOrderNotifications(pushTitle, pushText, orders[0] || item).catch(() => {});
+      }
       return sendJson(res, 200, { ok: true, orderNo: item.orderNo, status: item.status });
     }
 
@@ -485,6 +612,32 @@ const server = http.createServer(async (req, res) => {
       const orders = loadOrders().filter((o) => o && o.orderNo !== orderNo);
       saveOrders(orders);
       return sendJson(res, 200, { ok: true, ...summarizeOrders(orders) });
+    }
+
+
+    // 管理员推送通知配置（密钥仅服务端保存，绝不通过 /api/config 暴露）
+    if (pathname === '/api/notify/config' && method === 'GET') {
+      if (!requireAdmin(req, res)) return;
+      return sendJson(res, 200, { ok: true, config: loadNotifyConfig() });
+    }
+
+    if (pathname === '/api/notify/config' && (method === 'PUT' || method === 'POST')) {
+      if (!requireAdmin(req, res)) return;
+      const body = await readBody(req);
+      const next = body && typeof body.config === 'object' && body.config !== null ? body.config : body;
+      const saved = saveNotifyConfig(next || {});
+      return sendJson(res, 200, { ok: true, config: saved });
+    }
+
+    if (pathname === '/api/notify/test' && method === 'POST') {
+      if (!requireAdmin(req, res)) return;
+      const text = [
+        '【测试推送成功】星律晶选新订单提醒已连通',
+        `时间：${new Date().toLocaleString('zh-CN', { hour12: false })}`,
+        '后续前台下单或预约实体机出租时，将实时向您推送消息。',
+      ].join('\n');
+      const results = await dispatchOrderNotifications('星律晶选 · 推送测试', text, { test: true });
+      return sendJson(res, 200, { ok: true, results });
     }
 
     // 静态页面路由

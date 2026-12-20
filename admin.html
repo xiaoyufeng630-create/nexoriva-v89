@@ -411,6 +411,9 @@
             5. 订单记录
             <span id="adminOrdersBadge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-[18px] text-center">0</span>
           </button>
+          <button type="button" data-admin-tab="macrental" class="admin-tab-btn shrink-0 whitespace-nowrap px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+            6. 实体机出租
+          </button>
         </div>
 
         <!-- Tab 1: 前台所有展示板块画面与文字自定义管理 -->
@@ -1107,13 +1110,145 @@
             </div>
           </div>
 
+          <!-- 新订单即时推送设置（折叠卡片） -->
+          <details id="ordNotifyPanel" class="rounded-2xl border border-purple-200 bg-purple-50/45 overflow-hidden">
+            <summary class="cursor-pointer select-none px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold text-purple-900">
+              <span>🔔 新订单即时推送提醒（微信 / 企业微信 / 纸飞机）—— 关掉网页也能收消息</span>
+              <span id="ordNotifyStatusTag" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-purple-200 text-purple-600">点击配置</span>
+            </summary>
+            <div class="px-4 pb-4 pt-2 border-t border-purple-100 bg-white/85 space-y-3 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+                  <input id="ntEnabled" type="checkbox" class="w-4 h-4 accent-brand-600" checked />
+                  启用服务端新订单/预约实时推送
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+                  <input id="ordSoundToggle" type="checkbox" class="w-4 h-4 accent-brand-600" checked />
+                  网页打开时播放提示音
+                </label>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">企业微信群机器人 Webhook（推荐）</label>
+                  <input id="ntWecomWebhook" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=..." />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">PushPlus 微信推送 Token（个人微信直收）</label>
+                  <input id="ntPushplusToken" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" placeholder="填写 pushplus.plus 获取的 token" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Server酱 SendKey（个人微信备选）</label>
+                  <input id="ntServerchanKey" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" placeholder="SCT..." />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">自定义 Webhook URL（飞书 / 钉钉 / 自建）</label>
+                  <input id="ntCustomWebhook" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" placeholder="https://..." />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Telegram Bot Token（可选）</label>
+                  <input id="ntTgBotToken" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" placeholder="123456:ABC-DEF..." />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Telegram Chat ID（可选）</label>
+                  <input id="ntTgChatId" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" placeholder="你的用户或群组 ID" />
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span class="text-[11px] text-slate-500">所有推送密钥仅加密保存在服务器端，不会暴露给前台访客。</span>
+                <div class="flex items-center gap-2">
+                  <button type="button" id="ntTestBtn" class="px-3.5 py-2 rounded-xl bg-white border border-purple-200 hover:bg-purple-50 text-purple-700 font-semibold transition">发送测试消息</button>
+                  <button type="button" id="ntSaveBtn" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold transition">保存推送配置</button>
+                </div>
+              </div>
+              <div id="ntTestResult" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-[11px] text-slate-700 space-y-1"></div>
+            </div>
+          </details>
+
           <div class="text-[11px] text-slate-500 flex items-center justify-between gap-2 px-1">
-            <span>后台保持登录后每 15 秒自动检测新订单并弹窗提醒（含前台虚拟测试下单）。</span>
+            <span>后台保持登录后每 15 秒自动检测新订单并弹窗提醒（含前台虚拟测试下单与实体机预约）。</span>
             <span id="ordLastSyncText">尚未同步</span>
           </div>
 
           <div id="adminOrdersList" class="space-y-3">
             <div class="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-400">暂无订单记录，前台下单后将自动出现在这里</div>
+          </div>
+        </div>
+
+        <!-- Tab 6: Mac M4 / M6 海外实体机出租（含 Claude 账号带 KYC）自定义面板 -->
+        <div id="adminTabMacRental" class="hidden mt-5 bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/90 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Mac M4 / M6 海外实体机出租板块设置</h3>
+              <p class="text-xs text-slate-500 mt-0.5">控制前台商品下方的独立暗黑出租板块，支持增删机型、Claude 稳定账号套餐（含 KYC）及租期折扣。</p>
+            </div>
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200">
+              <input id="mrEnabled" type="checkbox" class="w-4 h-4 accent-brand-600" checked />
+              <span class="text-xs font-semibold text-slate-700">前台显示此板块</span>
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="mrEyebrow" class="block text-xs font-semibold text-slate-700 mb-1">板块顶部标题</label>
+              <input id="mrEyebrow" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label for="mrBadge" class="block text-xs font-semibold text-slate-700 mb-1">右上角小标签</label>
+              <input id="mrBadge" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label for="mrAddonStepTitle" class="block text-xs font-semibold text-slate-700 mb-1">步骤 1 标题（账号套餐）</label>
+              <input id="mrAddonStepTitle" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label for="mrTermStepTitle" class="block text-xs font-semibold text-slate-700 mb-1">步骤 2 标题（租期）</label>
+              <input id="mrTermStepTitle" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label for="mrOrderBtnText" class="block text-xs font-semibold text-slate-700 mb-1">主按钮文案</label>
+              <input id="mrOrderBtnText" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label for="mrConsultBtnText" class="block text-xs font-semibold text-slate-700 mb-1">副按钮文案（联系客服）</label>
+              <input id="mrConsultBtnText" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="mrSummaryNote" class="block text-xs font-semibold text-slate-700 mb-1">订单摘要开通说明</label>
+              <input id="mrSummaryNote" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="mrDisclaimer" class="block text-xs font-semibold text-slate-700 mb-1">底部免责说明</label>
+              <input id="mrDisclaimer" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+          </div>
+
+          <!-- 机型列表管理 -->
+          <div class="space-y-3 pt-2 border-t border-slate-100">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="text-sm font-bold text-slate-900">机型卡片列表（Mac M4 / M6 / 托管等）</h4>
+              <button type="button" id="mrAddDeviceBtn" class="px-3 py-1.5 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-semibold border border-brand-200 transition">+ 新增机型</button>
+            </div>
+            <div id="mrDevicesList" class="space-y-2.5"></div>
+          </div>
+
+          <!-- 账号套餐管理 -->
+          <div class="space-y-3 pt-2 border-t border-slate-100">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="text-sm font-bold text-slate-900">Claude 海外稳定账号套餐（带 KYC）</h4>
+              <button type="button" id="mrAddAddonBtn" class="px-3 py-1.5 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-semibold border border-brand-200 transition">+ 新增套餐</button>
+            </div>
+            <div id="mrAddonsList" class="space-y-2.5"></div>
+          </div>
+
+          <!-- 租期折扣管理 -->
+          <div class="space-y-3 pt-2 border-t border-slate-100">
+            <h4 class="text-sm font-bold text-slate-900">租期与折扣系数（1=原价，0.85=85折）</h4>
+            <div id="mrTermsList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+            <button type="button" id="mrResetDefaultBtn" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">恢复默认模板</button>
+            <button type="button" id="mrSaveBtn" class="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">保存实体机出租板块</button>
           </div>
         </div>
       </div>
@@ -2039,6 +2174,9 @@
       const _ordTabEl = document.getElementById('adminTabOrders');
       if (_ordTabEl) _ordTabEl.classList.toggle('hidden', tabName !== 'orders');
       if (tabName === 'orders' && typeof window.refreshAdminOrders === 'function') window.refreshAdminOrders({ silent: true });
+      const _mrTabEl = document.getElementById('adminTabMacRental');
+      if (_mrTabEl) _mrTabEl.classList.toggle('hidden', tabName !== 'macrental');
+      if (tabName === 'macrental' && typeof window.loadMacRentalIntoAdminForm === 'function') window.loadMacRentalIntoAdminForm();
 
       document.querySelectorAll('.admin-tab-btn').forEach((btn) => {
         const isCurrent = btn.getAttribute('data-admin-tab') === tabName;
@@ -2999,6 +3137,7 @@
               }
               if (typeof loadServiceIntoAdminForm === 'function') loadServiceIntoAdminForm();
               if (typeof loadPaymentIntoAdminForm === 'function') loadPaymentIntoAdminForm();
+              if (typeof window.loadMacRentalIntoAdminForm === 'function') window.loadMacRentalIntoAdminForm();
               if (typeof renderGlobalBranding === 'function') renderGlobalBranding();
             }
           }
@@ -3015,6 +3154,7 @@
               }
             }
             if (typeof window.startAdminOrdersPolling === 'function') window.startAdminOrdersPolling();
+            if (typeof window.loadNotifyConfigIntoAdmin === 'function') window.loadNotifyConfigIntoAdmin();
           }
         } catch (e) {}
       }
@@ -3439,6 +3579,7 @@
             const newest = orders.find((o) => !o.isRead);
             if (newest && typeof showToast === 'function') {
               showToast(`收到新订单：${newest.productName}（¥${Number(newest.amountCny || 0).toFixed(2)} · ${newest.status}）`);
+              if (typeof window.playOrderChime === 'function') window.playOrderChime();
             }
           } else if (lastSeenOrderNos !== null && orders.some((o) => !lastSeenOrderNos.has(`${o.orderNo}:${o.status}`) && !o.isRead)) {
             const newest = orders.find((o) => !lastSeenOrderNos.has(`${o.orderNo}:${o.status}`) && !o.isRead);
@@ -3587,6 +3728,402 @@
                 await refreshAdminOrders({ silent: true });
                 if (typeof showToast === 'function') showToast('已删除订单 ' + orderNo, 'info');
               }
+            }
+          });
+        }
+      });
+    })();
+  </script>
+
+
+  <script>
+    (function () {
+      function defaultMacRental() {
+        return {
+          enabled: true,
+          eyebrow: 'Mac M4 / M6 海外独享实体机出租 · 含 Claude 稳定账号（带 KYC）',
+          badge: '独立远程桌面 · 一人一机',
+          addonStepTitle: '选择账号套餐（Claude 海外稳定账号 · 带 KYC）',
+          termStepTitle: '选择租期',
+          summaryNote: '付款后自动分配一台机器，马上开通，从开通时开始计时。',
+          orderBtnText: '立即下单预约',
+          consultBtnText: '联系客服咨询',
+          disclaimer: '本服务提供海外独享实体机远程桌面，支持可选 Claude 海外稳定账号（含 KYC），不保证第三方 AI 平台账号永不封禁。',
+          devices: [
+            { id: 'mac_m4', name: 'Mac mini (M4)', monthlyPrice: 799, status: 'available', statusText: '在线开通', desc: '轻量 Claude Code、SSH 和日常开发任务。海外实体机，整台设备只给你一个人用。年付按标准价 85 折。' },
+            { id: 'win_pro', name: 'Windows Pro', monthlyPrice: 899, status: 'soldout', statusText: '售罄', desc: '高性能 Windows 独立远程桌面，适合跨平台开发与自动化脚本托管。' },
+            { id: 'colocation', name: '客户设备托管', monthlyPrice: 398, status: 'available', statusText: '在线开通', desc: '寄送自有 Mac / 主机至海外机房托管，独享原生住宅级网络环境与 7×24 小时电力保障。' },
+            { id: 'mac_m6', name: 'Mac mini (M6)', monthlyPrice: 999, status: 'available', statusText: '在线开通', desc: '旗舰算力与更大内存规格，适合多开 Claude Code、本地模型调试及重度远程研发任务。年付享 85 折。' }
+          ],
+          addons: [
+            { id: 'none', name: '不需要', monthlyPrice: 0, badge: '', desc: '只租机器' },
+            { id: 'pro', name: 'Pro', monthlyPrice: 398, badge: '含KYC', desc: 'Claude 海外稳定账号 · 按月计' },
+            { id: 'max', name: 'Max', monthlyPrice: 1580, badge: '含KYC', desc: 'Claude Max 高配账号 · 按月计' },
+            { id: 'ultra', name: 'Ultra', monthlyPrice: 2980, badge: '含KYC', desc: 'Claude Ultra 顶配账号 · 按月计' }
+          ],
+          terms: [
+            { id: 'm1', label: '月付', months: 1, discount: 1, note: '按月计' },
+            { id: 'm3', label: '季付', months: 3, discount: 0.95, note: '9.5 折' },
+            { id: 'm6', label: '半年付', months: 6, discount: 0.9, note: '9 折' },
+            { id: 'm12', label: '年付', months: 12, discount: 0.85, note: '8.5 折' }
+          ]
+        };
+      }
+
+      function esc(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function getCurrentMr() {
+        const def = defaultMacRental();
+        const saved = (typeof state !== 'undefined' && state.config && state.config.macRental) ? state.config.macRental : null;
+        if (!saved || typeof saved !== 'object') return def;
+        return {
+          enabled: saved.enabled !== false,
+          eyebrow: saved.eyebrow || def.eyebrow,
+          badge: saved.badge || def.badge,
+          addonStepTitle: saved.addonStepTitle || def.addonStepTitle,
+          termStepTitle: saved.termStepTitle || def.termStepTitle,
+          summaryNote: saved.summaryNote || def.summaryNote,
+          orderBtnText: saved.orderBtnText || def.orderBtnText,
+          consultBtnText: saved.consultBtnText || def.consultBtnText,
+          disclaimer: saved.disclaimer || def.disclaimer,
+          devices: Array.isArray(saved.devices) && saved.devices.length ? saved.devices : def.devices,
+          addons: Array.isArray(saved.addons) && saved.addons.length ? saved.addons : def.addons,
+          terms: Array.isArray(saved.terms) && saved.terms.length ? saved.terms : def.terms
+        };
+      }
+
+      function appendDeviceRow(d) {
+        const wrap = document.getElementById('mrDevicesList');
+        if (!wrap) return;
+        const row = document.createElement('div');
+        row.className = 'mr-dev-row rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2';
+        row.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+            <input type="hidden" class="mr-dev-id" value="${esc(d.id || ('dev_' + Date.now() + Math.floor(Math.random() * 999)))}" />
+            <input type="text" class="mr-dev-name sm:col-span-3 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold" value="${esc(d.name || '')}" placeholder="机型名称" />
+            <input type="number" step="0.01" min="0" class="mr-dev-price sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" value="${esc(d.monthlyPrice == null ? 0 : d.monthlyPrice)}" placeholder="月价(元)" />
+            <select class="mr-dev-status sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs">
+              <option value="available" ${d.status !== 'soldout' ? 'selected' : ''}>在线开通</option>
+              <option value="soldout" ${d.status === 'soldout' ? 'selected' : ''}>售罄</option>
+            </select>
+            <input type="text" class="mr-dev-statustxt sm:col-span-3 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" value="${esc(d.statusText || (d.status === 'soldout' ? '售罄' : '在线开通'))}" placeholder="状态文案" />
+            <button type="button" class="mr-del-row sm:col-span-2 px-2 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 text-xs font-semibold">删除</button>
+          </div>
+          <input type="text" class="mr-dev-desc w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" value="${esc(d.desc || '')}" placeholder="机型配置说明（显示在标题下方）" />
+        `;
+        wrap.appendChild(row);
+      }
+
+      function appendAddonRow(a) {
+        const wrap = document.getElementById('mrAddonsList');
+        if (!wrap) return;
+        const row = document.createElement('div');
+        row.className = 'mr-addon-row rounded-xl border border-slate-200 bg-slate-50/70 p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center';
+        row.innerHTML = `
+          <input type="hidden" class="mr-ad-id" value="${esc(a.id || ('ad_' + Date.now() + Math.floor(Math.random() * 999)))}" />
+          <input type="text" class="mr-ad-name sm:col-span-3 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold" value="${esc(a.name || '')}" placeholder="套餐名(如 Pro)" />
+          <input type="number" step="0.01" min="0" class="mr-ad-price sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" value="${esc(a.monthlyPrice == null ? 0 : a.monthlyPrice)}" placeholder="月价(元)" />
+          <input type="text" class="mr-ad-badge sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" value="${esc(a.badge || '')}" placeholder="角标(如 含KYC)" />
+          <input type="text" class="mr-ad-desc sm:col-span-3 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" value="${esc(a.desc || '')}" placeholder="说明文案" />
+          <button type="button" class="mr-del-row sm:col-span-2 px-2 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 text-xs font-semibold">删除</button>
+        `;
+        wrap.appendChild(row);
+      }
+
+      function renderTermsRows(terms) {
+        const wrap = document.getElementById('mrTermsList');
+        if (!wrap) return;
+        wrap.innerHTML = terms.map((t) => `
+          <div class="mr-term-row rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 space-y-1.5">
+            <input type="hidden" class="mr-tm-id" value="${esc(t.id)}" />
+            <div class="grid grid-cols-2 gap-1.5">
+              <input type="text" class="mr-tm-label px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold" value="${esc(t.label)}" placeholder="名称" />
+              <input type="number" min="1" class="mr-tm-months px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs" value="${esc(t.months)}" placeholder="月数" />
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <input type="number" step="0.01" min="0.1" max="1" class="mr-tm-discount px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs" value="${esc(t.discount)}" placeholder="折扣" />
+              <input type="text" class="mr-tm-note px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs" value="${esc(t.note || '')}" placeholder="标签(如 8.5 折)" />
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function loadMacRentalIntoAdminForm(overrideObj) {
+        const mr = overrideObj || getCurrentMr();
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+        const en = document.getElementById('mrEnabled');
+        if (en) en.checked = mr.enabled !== false;
+        setVal('mrEyebrow', mr.eyebrow);
+        setVal('mrBadge', mr.badge);
+        setVal('mrAddonStepTitle', mr.addonStepTitle);
+        setVal('mrTermStepTitle', mr.termStepTitle);
+        setVal('mrOrderBtnText', mr.orderBtnText);
+        setVal('mrConsultBtnText', mr.consultBtnText);
+        setVal('mrSummaryNote', mr.summaryNote);
+        setVal('mrDisclaimer', mr.disclaimer);
+
+        const devWrap = document.getElementById('mrDevicesList');
+        if (devWrap) {
+          devWrap.innerHTML = '';
+          (mr.devices || []).forEach(appendDeviceRow);
+        }
+        const adWrap = document.getElementById('mrAddonsList');
+        if (adWrap) {
+          adWrap.innerHTML = '';
+          (mr.addons || []).forEach(appendAddonRow);
+        }
+        renderTermsRows(mr.terms || []);
+      }
+
+      window.loadMacRentalIntoAdminForm = loadMacRentalIntoAdminForm;
+
+      function collectAndSave() {
+        const devices = Array.from(document.querySelectorAll('.mr-dev-row')).map((row) => ({
+          id: row.querySelector('.mr-dev-id').value.trim(),
+          name: row.querySelector('.mr-dev-name').value.trim(),
+          monthlyPrice: Math.max(0, Number(row.querySelector('.mr-dev-price').value) || 0),
+          status: row.querySelector('.mr-dev-status').value === 'soldout' ? 'soldout' : 'available',
+          statusText: row.querySelector('.mr-dev-statustxt').value.trim() || '在线开通',
+          desc: row.querySelector('.mr-dev-desc').value.trim()
+        })).filter((d) => d.name);
+
+        const addons = Array.from(document.querySelectorAll('.mr-addon-row')).map((row) => ({
+          id: row.querySelector('.mr-ad-id').value.trim(),
+          name: row.querySelector('.mr-ad-name').value.trim(),
+          monthlyPrice: Math.max(0, Number(row.querySelector('.mr-ad-price').value) || 0),
+          badge: row.querySelector('.mr-ad-badge').value.trim(),
+          desc: row.querySelector('.mr-ad-desc').value.trim()
+        })).filter((a) => a.name);
+
+        const terms = Array.from(document.querySelectorAll('.mr-term-row')).map((row) => ({
+          id: row.querySelector('.mr-tm-id').value.trim(),
+          label: row.querySelector('.mr-tm-label').value.trim() || '月付',
+          months: Math.max(1, parseInt(row.querySelector('.mr-tm-months').value, 10) || 1),
+          discount: Math.max(0.1, Math.min(1, Number(row.querySelector('.mr-tm-discount').value) || 1)),
+          note: row.querySelector('.mr-tm-note').value.trim()
+        }));
+
+        if (!devices.length) {
+          if (typeof showToast === 'function') showToast('请至少保留 1 个机型', 'error');
+          return;
+        }
+        if (!addons.length) {
+          if (typeof showToast === 'function') showToast('请至少保留 1 个账号套餐（如「不需要」）', 'error');
+          return;
+        }
+
+        const getVal = (id) => (document.getElementById(id) && document.getElementById(id).value.trim()) || '';
+        state.config.macRental = {
+          enabled: Boolean(document.getElementById('mrEnabled') && document.getElementById('mrEnabled').checked),
+          eyebrow: getVal('mrEyebrow'),
+          badge: getVal('mrBadge'),
+          addonStepTitle: getVal('mrAddonStepTitle'),
+          termStepTitle: getVal('mrTermStepTitle'),
+          orderBtnText: getVal('mrOrderBtnText') || '立即下单预约',
+          consultBtnText: getVal('mrConsultBtnText') || '联系客服咨询',
+          summaryNote: getVal('mrSummaryNote'),
+          disclaimer: getVal('mrDisclaimer'),
+          devices,
+          addons,
+          terms
+        };
+        const ok = (typeof saveStoreConfig === 'function') ? saveStoreConfig() : true;
+        if (ok && typeof showToast === 'function') showToast('实体机出租板块已保存并同步至前台！');
+      }
+
+      window.addEventListener('DOMContentLoaded', () => {
+        setTimeout(loadMacRentalIntoAdminForm, 180);
+        const addDev = document.getElementById('mrAddDeviceBtn');
+        if (addDev) addDev.addEventListener('click', () => appendDeviceRow({ id: 'dev_' + Date.now(), name: '新机型', monthlyPrice: 799, status: 'available', statusText: '在线开通', desc: '' }));
+        const addAd = document.getElementById('mrAddAddonBtn');
+        if (addAd) addAd.addEventListener('click', () => appendAddonRow({ id: 'ad_' + Date.now(), name: '新套餐', monthlyPrice: 398, badge: '含KYC', desc: '按月计' }));
+        const resetBtn = document.getElementById('mrResetDefaultBtn');
+        if (resetBtn) resetBtn.addEventListener('click', () => {
+          if (!confirm('确定恢复实体机出租板块的默认模板吗？点击「保存」后生效。')) return;
+          loadMacRentalIntoAdminForm(defaultMacRental());
+        });
+        const saveBtn = document.getElementById('mrSaveBtn');
+        if (saveBtn) saveBtn.addEventListener('click', collectAndSave);
+
+        const tabEl = document.getElementById('adminTabMacRental');
+        if (tabEl) {
+          tabEl.addEventListener('click', (e) => {
+            const del = e.target.closest('.mr-del-row');
+            if (del) {
+              const row = del.closest('.mr-dev-row, .mr-addon-row');
+              if (row) row.remove();
+            }
+          });
+        }
+      });
+    })();
+  </script>
+
+
+  <script>
+    (function () {
+      function playOrderChime() {
+        const toggle = document.getElementById('ordSoundToggle');
+        if (toggle && !toggle.checked) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.12);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.45);
+        } catch (e) {}
+      }
+      window.playOrderChime = playOrderChime;
+
+      function updateNotifyStatusTag(cfg) {
+        const tag = document.getElementById('ordNotifyStatusTag');
+        if (!tag || !cfg) return;
+        const count = [
+          cfg.wecomWebhook,
+          cfg.pushplusToken,
+          cfg.serverchanSendKey,
+          (cfg.tgBotToken && cfg.tgChatId) ? 'tg' : '',
+          cfg.customWebhookUrl,
+        ].filter(Boolean).length;
+        if (cfg.enabled === false) {
+          tag.textContent = '已停用';
+          tag.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 border border-slate-200 text-slate-500';
+        } else if (count > 0) {
+          tag.textContent = `已配置 ${count} 个渠道`;
+          tag.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 border border-emerald-200 text-emerald-700';
+        } else {
+          tag.textContent = '未配置渠道';
+          tag.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 border border-amber-200 text-amber-700';
+        }
+      }
+
+      async function loadNotifyConfigIntoAdmin() {
+        if (typeof API_MODE === 'undefined' || !API_MODE) return;
+        const token = (typeof _getServerToken === 'function') ? _getServerToken() : '';
+        if (!token) return;
+        try {
+          const res = await fetch('/api/notify/config', {
+            headers: { 'Authorization': 'Bearer ' + token },
+            cache: 'no-store',
+          });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!data || !data.ok || !data.config) return;
+          const c = data.config;
+          const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+          const en = document.getElementById('ntEnabled');
+          if (en) en.checked = c.enabled !== false;
+          setVal('ntWecomWebhook', c.wecomWebhook);
+          setVal('ntPushplusToken', c.pushplusToken);
+          setVal('ntServerchanKey', c.serverchanSendKey);
+          setVal('ntCustomWebhook', c.customWebhookUrl);
+          setVal('ntTgBotToken', c.tgBotToken);
+          setVal('ntTgChatId', c.tgChatId);
+          updateNotifyStatusTag(c);
+        } catch (e) {}
+      }
+      window.loadNotifyConfigIntoAdmin = loadNotifyConfigIntoAdmin;
+
+      function readNotifyForm() {
+        const g = (id) => (document.getElementById(id) && document.getElementById(id).value.trim()) || '';
+        return {
+          enabled: Boolean(document.getElementById('ntEnabled') && document.getElementById('ntEnabled').checked),
+          wecomWebhook: g('ntWecomWebhook'),
+          pushplusToken: g('ntPushplusToken'),
+          serverchanSendKey: g('ntServerchanKey'),
+          customWebhookUrl: g('ntCustomWebhook'),
+          tgBotToken: g('ntTgBotToken'),
+          tgChatId: g('ntTgChatId'),
+        };
+      }
+
+      window.addEventListener('DOMContentLoaded', () => {
+        const saveBtn = document.getElementById('ntSaveBtn');
+        if (saveBtn) {
+          saveBtn.addEventListener('click', async () => {
+            if (typeof API_MODE === 'undefined' || !API_MODE) {
+              if (typeof showToast === 'function') showToast('请在部署后的 Railway 后台保存推送配置', 'info');
+              return;
+            }
+            const token = (typeof _getServerToken === 'function') ? _getServerToken() : '';
+            if (!token) {
+              if (typeof showToast === 'function') showToast('请先登录后台', 'error');
+              return;
+            }
+            const cfg = readNotifyForm();
+            const res = await fetch('/api/notify/config', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+              body: JSON.stringify({ config: cfg }),
+            }).catch(() => null);
+            if (res && res.ok) {
+              updateNotifyStatusTag(cfg);
+              if (typeof showToast === 'function') showToast('推送配置已保存！建议点「发送测试消息」确认连通');
+            } else {
+              if (typeof showToast === 'function') showToast('保存失败，请检查登录状态', 'error');
+            }
+          });
+        }
+
+        const testBtn = document.getElementById('ntTestBtn');
+        if (testBtn) {
+          testBtn.addEventListener('click', async () => {
+            const box = document.getElementById('ntTestResult');
+            if (typeof API_MODE === 'undefined' || !API_MODE) {
+              if (typeof showToast === 'function') showToast('请在部署后的 Railway 后台测试推送', 'info');
+              return;
+            }
+            const token = (typeof _getServerToken === 'function') ? _getServerToken() : '';
+            if (!token) return;
+            testBtn.disabled = true;
+            testBtn.textContent = '发送中...';
+            try {
+              // Save current form first so user can test immediately
+              const cfg = readNotifyForm();
+              await fetch('/api/notify/config', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                body: JSON.stringify({ config: cfg }),
+              });
+              updateNotifyStatusTag(cfg);
+              const res = await fetch('/api/notify/test', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + token },
+              });
+              const data = await res.json().catch(() => ({}));
+              const list = Array.isArray(data.results) ? data.results : [];
+              if (box) {
+                box.classList.remove('hidden');
+                if (!list.length) {
+                  box.innerHTML = '<div class="text-amber-700 font-semibold">尚未填写任何推送渠道（企业微信 / PushPlus / Server酱 / Telegram / Webhook），请至少填一个再测试。</div>';
+                } else {
+                  box.innerHTML = list.map((r) => `
+                    <div class="${r.ok ? 'text-emerald-700' : 'text-rose-600'}">
+                      ${r.ok ? '✅' : '❌'} <b>${r.channel}</b>：${r.ok ? '发送成功' : ('发送失败 ' + (r.detail || r.status))}
+                    </div>
+                  `).join('');
+                }
+              }
+            } catch (e) {
+              if (typeof showToast === 'function') showToast('测试请求失败', 'error');
+            } finally {
+              testBtn.disabled = false;
+              testBtn.textContent = '发送测试消息';
             }
           });
         }
