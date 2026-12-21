@@ -1765,15 +1765,18 @@
             ? Math.min(...prod.specs.map((s) => Number(s.price) || 0))
             : 99;
           const rarityLabel = ssrRarityTags[idx % ssrRarityTags.length];
+          const stockNum = Math.max(0, Number(prod.stock) || 0);
+          const isSoldOut = stockNum <= 0;
           const rawOfficialUrl = String(prod.officialUrl || '').trim();
           const safeOfficialUrl = /^https?:\/\//i.test(rawOfficialUrl) ? rawOfficialUrl : '';
           return `
-            <article class="ssr-card overflow-hidden flex flex-col justify-between group">
+            <article class="ssr-card overflow-hidden flex flex-col justify-between group ${isSoldOut ? 'opacity-85' : ''}">
               <div>
                 <div class="relative aspect-[4/3] sm:aspect-[16/10] bg-purple-100/50 overflow-hidden m-1 sm:m-2 mb-0 rounded-xl sm:rounded-2xl border border-white shadow-xs">
-                  <img src="${escapeHtml(resolveProductImage(prod))}" alt="${escapeHtml(prod.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" style="${prod.imageFilter ? 'filter:' + escapeHtml(prod.imageFilter) + ';' : ''}" />
+                  <img src="${escapeHtml(resolveProductImage(prod))}" alt="${escapeHtml(prod.name)}" class="w-full h-full object-cover ${isSoldOut ? 'grayscale-[55%] opacity-75' : 'group-hover:scale-105'} transition-transform duration-500" style="${prod.imageFilter ? 'filter:' + escapeHtml(prod.imageFilter) + ';' : ''}" />
                   <div class="ssr-foil-overlay absolute inset-0 pointer-events-none"></div>
                   ${renderLogoOverlayHtml(prod, false)}
+                  ${isSoldOut ? `<div class="absolute inset-0 bg-slate-900/35 backdrop-blur-[1px] flex items-center justify-center pointer-events-none"><span class="px-3 py-1 rounded-full bg-slate-900/80 text-white text-xs sm:text-sm font-extrabold tracking-widest border border-white/40 shadow-md">已售罄</span></div>` : ''}
                   <!-- 左上角音游 SSR 稀有度镭射角标 -->
                   <div class="absolute top-1.5 left-1.5 right-1.5 sm:top-2.5 sm:left-2.5 sm:right-2.5 flex flex-wrap items-center gap-1 sm:gap-1.5">
                     <span class="ssr-rainbow-badge px-1.5 sm:px-2.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black italic tracking-wider text-white border border-white/80">
@@ -1784,9 +1787,9 @@
                     </span>
                   </div>
                   <!-- 右下角晶透交付标签 -->
-                  <span class="absolute bottom-1.5 right-1.5 sm:bottom-2.5 sm:right-2.5 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[11px] font-bold bg-white/88 text-brand-700 backdrop-blur-md border border-white shadow-xs max-w-[92%] truncate">
-                    ✦ ${escapeHtml(prod.delivery)}
-                  </span>
+                  ${isSoldOut
+                    ? `<span class="absolute bottom-1.5 right-1.5 sm:bottom-2.5 sm:right-2.5 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[11px] font-bold bg-rose-500/90 text-white backdrop-blur-md border border-white/70 shadow-xs">已售罄</span>`
+                    : `<span class="absolute bottom-1.5 right-1.5 sm:bottom-2.5 sm:right-2.5 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[11px] font-bold bg-white/88 text-brand-700 backdrop-blur-md border border-white shadow-xs max-w-[92%] truncate">✦ ${escapeHtml(prod.delivery)}</span>`}
                 </div>
 
                 <div class="p-2 sm:p-3.5 pt-1.5 sm:pt-3">
@@ -1818,7 +1821,7 @@
                     <span class="text-lg sm:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-700 to-sky-600">${minPrice}</span>
                     <span class="text-[10px] sm:text-[11px] text-slate-400">起</span>
                   </div>
-                  <div class="text-[9.5px] sm:text-[11px] text-slate-500 font-medium truncate">余量 ${Number(prod.stock || 0)} 件 · 秒发</div>
+                  ${isSoldOut ? `<div class="text-[9.5px] sm:text-[11px] text-rose-500 font-bold truncate">已售罄 · 补货中</div>` : `<div class="text-[9.5px] sm:text-[11px] text-slate-500 font-medium truncate">余量 ${stockNum} 件 · 秒发</div>`}
                 </div>
                 <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0">
                   ${safeOfficialUrl
@@ -1827,10 +1830,14 @@
                         <span>官网下载</span>
                       </a>`
                     : ''}
-                  <button type="button" data-buy-id="${escapeHtml(prod.id)}" class="open-buy-drawer-btn prism-btn w-full sm:w-auto justify-center px-2.5 sm:px-4 py-2 sm:py-2.5 min-h-[36px] sm:min-h-[42px] whitespace-nowrap shrink-0 rounded-xl sm:rounded-2xl text-white text-xs sm:text-sm font-bold border border-white/60 inline-flex items-center gap-1.5">
-                    <span>${escapeHtml(buyBtnLabel)}</span>
-                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                  </button>
+                  ${isSoldOut
+                    ? `<button type="button" disabled class="w-full sm:w-auto justify-center px-2.5 sm:px-4 py-2 sm:py-2.5 min-h-[36px] sm:min-h-[42px] whitespace-nowrap shrink-0 rounded-xl sm:rounded-2xl bg-slate-200 text-slate-500 text-xs sm:text-sm font-bold border border-slate-300/70 inline-flex items-center gap-1.5 cursor-not-allowed">
+                        <span>已售罄</span>
+                      </button>`
+                    : `<button type="button" data-buy-id="${escapeHtml(prod.id)}" class="open-buy-drawer-btn prism-btn w-full sm:w-auto justify-center px-2.5 sm:px-4 py-2 sm:py-2.5 min-h-[36px] sm:min-h-[42px] whitespace-nowrap shrink-0 rounded-xl sm:rounded-2xl text-white text-xs sm:text-sm font-bold border border-white/60 inline-flex items-center gap-1.5">
+                        <span>${escapeHtml(buyBtnLabel)}</span>
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                      </button>`}
                 </div>
               </div>
             </article>
@@ -1874,6 +1881,10 @@
         drawerLogoImg.src = '';
       }
       document.getElementById('drawerProdDelivery').textContent = prod.delivery;
+      if ((Number(prod.stock) || 0) <= 0) {
+        if (typeof showToast === 'function') showToast('该商品已售罄，暂无法下单', 'error');
+        return;
+      }
       document.getElementById('drawerProdStock').textContent = `实时库存 ${prod.stock} 件`;
       document.getElementById('drawerProdTitle').textContent = prod.name;
       document.getElementById('drawerProdSummary').textContent = prod.summary;

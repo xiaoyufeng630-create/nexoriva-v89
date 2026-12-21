@@ -2254,7 +2254,7 @@
                     <div class="text-xs font-bold text-slate-900 truncate"><span class="text-slate-400 font-semibold mr-1">#${realIdx + 1}</span>${escapeHtml(p.name)}</div>
                     ${badgeHtml}
                   </div>
-                  <div class="text-[11px] text-slate-500 mt-0.5">¥${minPrice} 起 · 库存 ${p.stock}</div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">¥${minPrice} 起 · ${Number(p.stock || 0) <= 0 ? `<span class="text-rose-500 font-bold">已售罄</span>` : `库存 ${p.stock}`}</div>
                 </div>
               </button>
               <div class="flex flex-col gap-0.5 shrink-0">
