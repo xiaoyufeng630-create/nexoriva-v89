@@ -725,14 +725,18 @@
   <div id="orderDrawerBackdrop" class="fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-xs hidden transition-opacity"></div>
   <aside id="orderDrawer" class="fixed top-0 right-0 z-50 h-[100dvh] w-full max-w-lg bg-white shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col">
     <!-- 抽屉头部 -->
-    <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-brand-50/45">
-      <div class="flex items-center gap-2">
-        <span class="w-7 h-7 rounded-lg bg-brand-100 text-brand-700 flex items-center justify-center">
+    <div class="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-slate-100 flex items-center justify-between gap-2 bg-brand-50/45 shrink-0">
+      <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+        <button type="button" id="drawerBackBtn" class="inline-flex items-center gap-0.5 px-2 py-1 -ml-1 rounded-xl text-brand-700 hover:bg-brand-100/70 active:scale-95 text-xs sm:text-sm font-bold transition shrink-0" aria-label="返回主页">
+          <i data-lucide="chevron-left" class="w-5 h-5"></i>
+          <span>返回</span>
+        </button>
+        <span class="hidden sm:flex w-7 h-7 rounded-lg bg-brand-100 text-brand-700 items-center justify-center shrink-0">
           <i data-lucide="shield-check" class="w-4 h-4"></i>
         </span>
-        <span class="text-sm font-bold text-slate-900">商品详情与自助发卡下单</span>
+        <span class="text-xs sm:text-sm font-bold text-slate-900 truncate">商品详情与自助发卡下单</span>
       </div>
-      <button type="button" id="closeOrderDrawerBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+      <button type="button" id="closeOrderDrawerBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0" aria-label="关闭">
         <i data-lucide="x" class="w-5 h-5"></i>
       </button>
     </div>
@@ -1901,12 +1905,24 @@
       renderDrawerSpecsAndTotal();
       renderPaymentMethodButtons();
 
-      document.getElementById('orderDrawerBackdrop').classList.remove('hidden');
-      document.getElementById('orderDrawer').classList.remove('translate-x-full');
+      const _drw = document.getElementById('orderDrawer');
+      const _bd = document.getElementById('orderDrawerBackdrop');
+      _drw.style.transition = '';
+      _drw.style.transform = '';
+      _bd.style.opacity = '';
+      _bd.classList.remove('hidden');
+      _drw.classList.remove('translate-x-full');
+      document.body.style.overflow = 'hidden';
+      try {
+        if (!window._orderDrawerHistoryPushed) {
+          history.pushState({ qinglanDrawer: 'order' }, '');
+          window._orderDrawerHistoryPushed = true;
+        }
+      } catch (e) {}
       refreshIcons();
     }
 
-    function closeOrderDrawer() {
+    function closeOrderDrawer(fromPopstate) {
       if (state.countdownTimer) {
         clearInterval(state.countdownTimer);
         state.countdownTimer = null;
@@ -1915,8 +1931,21 @@
         clearInterval(state.pollTimer);
         state.pollTimer = null;
       }
-      document.getElementById('orderDrawer').classList.add('translate-x-full');
-      document.getElementById('orderDrawerBackdrop').classList.add('hidden');
+      const _drw = document.getElementById('orderDrawer');
+      const _bd = document.getElementById('orderDrawerBackdrop');
+      _drw.style.transition = '';
+      _drw.style.transform = '';
+      _bd.style.opacity = '';
+      _drw.classList.add('translate-x-full');
+      _bd.classList.add('hidden');
+      document.body.style.overflow = '';
+      if (!fromPopstate && window._orderDrawerHistoryPushed) {
+        window._orderDrawerHistoryPushed = false;
+        window._closingOrderDrawerByCode = true;
+        try { history.back(); } catch (e) { window._closingOrderDrawerByCode = false; }
+      } else {
+        window._orderDrawerHistoryPushed = false;
+      }
     }
 
     function switchDrawerStep(step) {
@@ -3556,5 +3585,96 @@
     })();
   </script>
 
+
+  <script>
+    (function () {
+      const drawer = document.getElementById('orderDrawer');
+      const backdrop = document.getElementById('orderDrawerBackdrop');
+      const backBtn = document.getElementById('drawerBackBtn');
+      if (backBtn) {
+        backBtn.addEventListener('click', () => {
+          if (typeof closeOrderDrawer === 'function') closeOrderDrawer(false);
+        });
+      }
+
+      // 拦截浏览器自带返回手势（iOS 边缘右滑 / 安卓返回键），直接关闭下单抽屉回到主页
+      window.addEventListener('popstate', () => {
+        if (window._closingOrderDrawerByCode) {
+          window._closingOrderDrawerByCode = false;
+          return;
+        }
+        if (drawer && !drawer.classList.contains('translate-x-full')) {
+          if (typeof closeOrderDrawer === 'function') closeOrderDrawer(true);
+        }
+      });
+
+      // 手指在下单页面内向右滑动直接跟手返回主页
+      if (!drawer || !backdrop) return;
+      let startX = 0, startY = 0, startTime = 0, dragging = false, decided = false, curDx = 0;
+
+      drawer.addEventListener('touchstart', (e) => {
+        if (drawer.classList.contains('translate-x-full')) return;
+        if (!e.touches || e.touches.length !== 1) return;
+        const tgt = e.target;
+        if (tgt && tgt.closest('input, textarea, select')) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        startTime = Date.now();
+        dragging = false;
+        decided = false;
+        curDx = 0;
+      }, { passive: true });
+
+      drawer.addEventListener('touchmove', (e) => {
+        if (!startTime || !e.touches || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - startX;
+        const dy = e.touches[0].clientY - startY;
+        if (!decided) {
+          if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+          // 必须明显向右滑动才接管，避免干扰上下滚动商品详情
+          if (dx > 0 && dx > Math.abs(dy) * 1.2) {
+            dragging = true;
+            decided = true;
+            drawer.style.transition = 'none';
+          } else {
+            decided = true;
+            return;
+          }
+        }
+        if (!dragging) return;
+        curDx = Math.max(0, dx);
+        drawer.style.transform = `translateX(${curDx}px)`;
+        const ratio = Math.max(0, 1 - curDx / Math.max(drawer.offsetWidth || 360, 1));
+        backdrop.style.opacity = String(ratio.toFixed(2));
+      }, { passive: true });
+
+      function finishDrag() {
+        if (!startTime) return;
+        const dt = Math.max(1, Date.now() - startTime);
+        const velocity = curDx / dt;
+        const threshold = Math.min(100, (drawer.offsetWidth || 360) * 0.25);
+        startTime = 0;
+        if (!dragging) return;
+        dragging = false;
+        decided = false;
+        if (curDx >= threshold || (curDx > 50 && velocity > 0.35)) {
+          drawer.style.transition = 'transform 180ms ease-out';
+          drawer.style.transform = 'translateX(100%)';
+          backdrop.style.opacity = '0';
+          setTimeout(() => {
+            if (typeof closeOrderDrawer === 'function') closeOrderDrawer(false);
+          }, 160);
+        } else {
+          drawer.style.transition = 'transform 200ms ease-out';
+          drawer.style.transform = '';
+          backdrop.style.opacity = '';
+          setTimeout(() => { drawer.style.transition = ''; }, 210);
+        }
+      }
+
+      drawer.addEventListener('touchend', finishDrag, { passive: true });
+      drawer.addEventListener('touchcancel', finishDrag, { passive: true });
+    })();
+  </script>
 </body>
 </html>
