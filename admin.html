@@ -4109,7 +4109,45 @@
         }
       }
 
+      const NOTIFY_BACKUP_KEY = 'prism_ai_notify_backup_v1';
+
+      function applyNotifyForm(c) {
+        if (!c || typeof c !== 'object') return;
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+        const en = document.getElementById('ntEnabled');
+        if (en) en.checked = c.enabled !== false;
+        setVal('ntWecomWebhook', c.wecomWebhook);
+        setVal('ntPushplusToken', c.pushplusToken);
+        setVal('ntServerchanKey', c.serverchanSendKey);
+        setVal('ntCustomWebhook', c.customWebhookUrl);
+        setVal('ntTgBotToken', c.tgBotToken);
+        setVal('ntTgChatId', c.tgChatId);
+        updateNotifyStatusTag(c);
+      }
+
+      function hasAnyNotifyChannel(c) {
+        if (!c) return false;
+        return Boolean(c.wecomWebhook || c.pushplusToken || c.serverchanSendKey || (c.tgBotToken && c.tgChatId) || c.customWebhookUrl);
+      }
+
+      function saveNotifyLocalBackup(c) {
+        try { localStorage.setItem(NOTIFY_BACKUP_KEY, JSON.stringify(c)); } catch (e) {}
+      }
+
+      function readNotifyLocalBackup() {
+        try {
+          const raw = localStorage.getItem(NOTIFY_BACKUP_KEY);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          return parsed && typeof parsed === 'object' ? parsed : null;
+        } catch (e) { return null; }
+      }
+
       async function loadNotifyConfigIntoAdmin() {
+        const localBackup = readNotifyLocalBackup();
+        if (localBackup && hasAnyNotifyChannel(localBackup)) {
+          applyNotifyForm(localBackup);
+        }
         if (typeof API_MODE === 'undefined' || !API_MODE) return;
         const token = (typeof _getServerToken === 'function') ? _getServerToken() : '';
         if (!token) return;
@@ -4122,16 +4160,28 @@
           const data = await res.json();
           if (!data || !data.ok || !data.config) return;
           const c = data.config;
-          const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
-          const en = document.getElementById('ntEnabled');
-          if (en) en.checked = c.enabled !== false;
-          setVal('ntWecomWebhook', c.wecomWebhook);
-          setVal('ntPushplusToken', c.pushplusToken);
-          setVal('ntServerchanKey', c.serverchanSendKey);
-          setVal('ntCustomWebhook', c.customWebhookUrl);
-          setVal('ntTgBotToken', c.tgBotToken);
-          setVal('ntTgChatId', c.tgChatId);
-          updateNotifyStatusTag(c);
+          if (hasAnyNotifyChannel(c)) {
+            applyNotifyForm(c);
+            saveNotifyLocalBackup(c);
+            const tag = document.getElementById('ordNotifyStatusTag');
+            if (tag && Array.isArray(data.envKeys) && data.envKeys.length) {
+              tag.title = '已启用 Railway 环境变量持久化：' + data.envKeys.join(', ');
+            }
+          } else if (localBackup && hasAnyNotifyChannel(localBackup)) {
+            applyNotifyForm(localBackup);
+            const tag = document.getElementById('ordNotifyStatusTag');
+            if (tag) {
+              tag.textContent = '待重新同步服务器';
+              tag.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 border border-amber-200 text-amber-700';
+            }
+            const resBox = document.getElementById('ntTestResult');
+            if (resBox) {
+              resBox.classList.remove('hidden');
+              resBox.innerHTML = '<div class="text-amber-700 font-semibold">检测到服务器上的推送配置被重置（通常是重新部署未挂载持久卷），已自动从本机恢复你填写的 Token；请点「保存推送配置」写入服务器，或在 Railway Variables 添加 PUSHPLUS_TOKEN 实现永久保存。</div>';
+            }
+          } else {
+            applyNotifyForm(c);
+          }
         } catch (e) {}
       }
       window.loadNotifyConfigIntoAdmin = loadNotifyConfigIntoAdmin;
@@ -4150,6 +4200,7 @@
       }
 
       window.addEventListener('DOMContentLoaded', () => {
+        setTimeout(loadNotifyConfigIntoAdmin, 250);
         const saveBtn = document.getElementById('ntSaveBtn');
         if (saveBtn) {
           saveBtn.addEventListener('click', async () => {
@@ -4169,8 +4220,13 @@
               body: JSON.stringify({ config: cfg }),
             }).catch(() => null);
             if (res && res.ok) {
-              updateNotifyStatusTag(cfg);
-              if (typeof showToast === 'function') showToast('推送配置已保存！建议点「发送测试消息」确认连通');
+              const d = await res.json().catch(() => ({}));
+              const savedCfg = (d && d.config) || cfg;
+              applyNotifyForm(savedCfg);
+              saveNotifyLocalBackup(savedCfg);
+              const resBox = document.getElementById('ntTestResult');
+              if (resBox && resBox.textContent.includes('检测到服务器上的推送配置被重置')) resBox.classList.add('hidden');
+              if (typeof showToast === 'function') showToast('推送配置已安全保存至服务器！建议点「发送测试消息」确认连通');
             } else {
               if (typeof showToast === 'function') showToast('保存失败，请检查登录状态', 'error');
             }
@@ -4192,6 +4248,7 @@
             try {
               // Save current form first so user can test immediately
               const cfg = readNotifyForm();
+              if (hasAnyNotifyChannel(cfg)) saveNotifyLocalBackup(cfg);
               await fetch('/api/notify/config', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },

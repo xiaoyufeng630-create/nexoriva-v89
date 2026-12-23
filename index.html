@@ -605,7 +605,6 @@
             <div class="lg:col-span-5 flex flex-col gap-2">
               <div class="flex items-center justify-between px-1">
                 <span class="text-xs font-extrabold tracking-wide text-purple-800 uppercase">Step 1 · 选择独享机型</span>
-                <span class="text-[11px] text-slate-500">点击卡片查看配置</span>
               </div>
               <div id="macDeviceGrid" class="flex flex-col gap-2 sm:gap-2.5 flex-1"></div>
             </div>
@@ -628,7 +627,6 @@
               <div>
                 <div class="flex items-center justify-between gap-2 mb-2.5">
                   <span id="macTermStepTitle" class="text-xs font-extrabold tracking-wide text-purple-800">Step 2 · 选择租期</span>
-                  <span id="macTermHint" class="text-[11px] font-semibold text-pink-600">长租更划算</span>
                 </div>
                 <div id="macTermGrid" class="grid grid-cols-4 gap-1 p-1 rounded-xl sm:rounded-2xl bg-purple-100/60 border border-purple-200/60"></div>
               </div>
@@ -3426,7 +3424,6 @@
             </button>`;
           }).join('');
         }
-        setTxt('macTermHint', sel.months > 1 ? `当前省 ${Math.round((1 - sel.discount) * 100)}%（折合 ¥${fmtNum(sel.devEffMonthly)}/月）` : '年付最高省 15%');
 
         // 账号套餐 2x2 玻璃卡片
         const addonGrid = document.getElementById('macAddonGrid');

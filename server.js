@@ -307,25 +307,28 @@ function summarizeOrders(orders) {
 
 
 function loadNotifyConfig() {
-  const def = {
-    enabled: true,
-    wecomWebhook: '',
-    pushplusToken: '',
-    serverchanSendKey: '',
-    tgBotToken: '',
-    tgChatId: '',
-    customWebhookUrl: '',
+  const env = {
+    wecomWebhook: String(process.env.WECOM_WEBHOOK || '').trim(),
+    pushplusToken: String(process.env.PUSHPLUS_TOKEN || '').trim(),
+    serverchanSendKey: String(process.env.SERVERCHAN_SENDKEY || '').trim(),
+    tgBotToken: String(process.env.TG_BOT_TOKEN || '').trim(),
+    tgChatId: String(process.env.TG_CHAT_ID || '').trim(),
+    customWebhookUrl: String(process.env.CUSTOM_WEBHOOK_URL || '').trim(),
   };
   const raw = readJsonFile(NOTIFY_FILE, null);
-  if (!raw || typeof raw !== 'object') return def;
+  const src = (raw && typeof raw === 'object') ? raw : {};
+  const pick = (k) => {
+    const v = String(src[k] || '').trim();
+    return v || env[k] || '';
+  };
   return {
-    enabled: raw.enabled !== false,
-    wecomWebhook: String(raw.wecomWebhook || '').trim(),
-    pushplusToken: String(raw.pushplusToken || '').trim(),
-    serverchanSendKey: String(raw.serverchanSendKey || '').trim(),
-    tgBotToken: String(raw.tgBotToken || '').trim(),
-    tgChatId: String(raw.tgChatId || '').trim(),
-    customWebhookUrl: String(raw.customWebhookUrl || '').trim(),
+    enabled: src.enabled !== false,
+    wecomWebhook: pick('wecomWebhook'),
+    pushplusToken: pick('pushplusToken'),
+    serverchanSendKey: pick('serverchanSendKey'),
+    tgBotToken: pick('tgBotToken'),
+    tgChatId: pick('tgChatId'),
+    customWebhookUrl: pick('customWebhookUrl'),
   };
 }
 
@@ -618,7 +621,8 @@ const server = http.createServer(async (req, res) => {
     // 管理员推送通知配置（密钥仅服务端保存，绝不通过 /api/config 暴露）
     if (pathname === '/api/notify/config' && method === 'GET') {
       if (!requireAdmin(req, res)) return;
-      return sendJson(res, 200, { ok: true, config: loadNotifyConfig() });
+      const envKeys = ['WECOM_WEBHOOK', 'PUSHPLUS_TOKEN', 'SERVERCHAN_SENDKEY', 'TG_BOT_TOKEN', 'TG_CHAT_ID', 'CUSTOM_WEBHOOK_URL'].filter((k) => Boolean(String(process.env[k] || '').trim()));
+      return sendJson(res, 200, { ok: true, config: loadNotifyConfig(), envKeys, hasSavedFile: fs.existsSync(NOTIFY_FILE) });
     }
 
     if (pathname === '/api/notify/config' && (method === 'PUT' || method === 'POST')) {
