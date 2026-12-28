@@ -462,6 +462,27 @@ function slimConfigImages(value) {
   return value;
 }
 
+
+// 保存配置时把 /api/img 外链还原成原始图片数据，防止瘦身版配置被后台保存后丢图
+function expandConfigImages(value) {
+  if (typeof value === 'string') {
+    const m = /^\/api\/img\/([a-f0-9]{24})\.[a-z]+$/.exec(value);
+    if (m) {
+      if (!IMG_CACHE.has(m[1])) rebuildImageCacheFromConfig();
+      const img = IMG_CACHE.get(m[1]);
+      if (img) return `data:${img.mime};base64,${img.buf.toString('base64')}`;
+    }
+    return value;
+  }
+  if (Array.isArray(value)) return value.map(expandConfigImages);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) out[k] = expandConfigImages(v);
+    return out;
+  }
+  return value;
+}
+
 function rebuildImageCacheFromConfig() {
   const config = readJsonFile(CONFIG_FILE, null);
   if (config) slimConfigImages(config);
@@ -609,7 +630,7 @@ const server = http.createServer(async (req, res) => {
       if (!nextConfig || typeof nextConfig !== 'object' || Array.isArray(nextConfig)) {
         return sendJson(res, 400, { ok: false, error: '无效的配置对象' });
       }
-      writeJsonAtomic(CONFIG_FILE, nextConfig);
+      writeJsonAtomic(CONFIG_FILE, expandConfigImages(nextConfig));
       return sendJson(res, 200, { ok: true, savedAt: new Date().toISOString() });
     }
 
