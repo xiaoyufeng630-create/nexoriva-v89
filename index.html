@@ -2214,6 +2214,18 @@
       const q = document.getElementById('orderSearchQueryInput').value.trim().toLowerCase();
 
       // 隐私查单：必须输入下单时预留的联系方式，只显示本人订单，不展示全部订单
+      if (q && window.__orderQueryFor !== q) {
+        window.__orderQueryFor = q;
+        fetch('/api/orders/query', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contact: q }) })
+          .then((r) => r.json())
+          .then((data) => {
+            if (data && data.ok && Array.isArray(data.orders) && data.orders.length) {
+              const seen = new Set(state.orders.map((o) => o.orderNo));
+              data.orders.forEach((o) => { if (!seen.has(o.orderNo)) state.orders.unshift(o); });
+              renderOrdersHistoryList();
+            }
+          }).catch(() => {});
+      }
       const matched = !q ? [] : state.orders.filter((o) => String(o.contact || '').trim().toLowerCase() === q);
 
       if (matched.length === 0) {
