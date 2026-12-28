@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 
 const PORT = parseInt(process.env.PORT || '8080', 10) || 8080;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -427,6 +428,82 @@ async function dispatchOrderNotifications(title, text, orderObj) {
   return Promise.all(tasks);
 }
 
+
+// ===== 首屏提速：配置瘦身 + 图片外链 + gzip（2026-12-28） =====
+// 配置里的大图以 base64 内嵌时 /api/config 可达数 MB，前台先渲染默认版再等配置替换，
+// 首屏会闪旧版。改为：前台读取时把大图换成 /api/img/<hash> 链接（带长期缓存），
+// 配置只剩几十 KB；后台（Referer 含 /admin 或带登录令牌）仍读原始配置，保存不受影响。
+const IMG_CACHE = new Map(); // hash -> { mime, buf }
+const DATA_IMG_RE = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/;
+
+function registerImage(mime, b64) {
+  const hash = crypto.createHash('sha256').update(b64).digest('hex').slice(0, 24);
+  if (!IMG_CACHE.has(hash)) {
+    try { IMG_CACHE.set(hash, { mime, buf: Buffer.from(b64, 'base64') }); } catch { return null; }
+  }
+  const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : mime === 'image/svg+xml' ? 'svg' : 'jpg';
+  return `/api/img/${hash}.${ext}`;
+}
+
+function slimConfigImages(value) {
+  if (typeof value === 'string') {
+    if (value.length > 8192) {
+      const m = DATA_IMG_RE.exec(value);
+      if (m) return registerImage(m[1], m[2]) || value;
+    }
+    return value;
+  }
+  if (Array.isArray(value)) return value.map(slimConfigImages);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) out[k] = slimConfigImages(v);
+    return out;
+  }
+  return value;
+}
+
+function rebuildImageCacheFromConfig() {
+  const config = readJsonFile(CONFIG_FILE, null);
+  if (config) slimConfigImages(config);
+}
+
+function sendBuffer(req, res, status, buf, contentType, cacheControl) {
+  setSecurityHeaders(res);
+  const headers = { 'Content-Type': contentType, 'Cache-Control': cacheControl };
+  const accept = String(req.headers['accept-encoding'] || '');
+  if (buf.length > 1024 && /\bgzip\b/.test(accept) && /text|json|javascript/.test(contentType)) {
+    const gz = zlib.gzipSync(buf, { level: 6 });
+    headers['Content-Encoding'] = 'gzip';
+    headers['Content-Length'] = gz.length;
+    res.writeHead(status, headers);
+    return res.end(gz);
+  }
+  headers['Content-Length'] = buf.length;
+  res.writeHead(status, headers);
+  return res.end(buf);
+}
+
+// 首屏遮罩：真实配置到达前不露出默认版，配置一到立即揭开（最长 5 秒兜底）
+const FIRST_PAINT_GUARD = `<style id="fp-guard-style">body{visibility:hidden!important}#fp-guard{visibility:visible!important;position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#f3efff,#e9f4ff);color:#7c3aed;font:600 16px/1.5 system-ui,sans-serif}</style><div id="fp-guard">✦ 加载中…</div><script>(function(){var done=false;function reveal(){if(done)return;done=true;var g=document.getElementById('fp-guard');if(g)g.remove();var st=document.getElementById('fp-guard-style');if(st)st.remove();}setTimeout(reveal,5000);fetch('/api/config',{cache:'no-store'}).then(function(){setTimeout(reveal,350);}).catch(function(){setTimeout(reveal,350);});})();</script>`;
+
+let indexCache = { mtimeMs: 0, buf: null };
+function serveIndex(req, res) {
+  const filePath = path.join(PUBLIC_DIR, 'index.html');
+  try {
+    const stat = fs.statSync(filePath);
+    if (!indexCache.buf || indexCache.mtimeMs !== stat.mtimeMs) {
+      let html = fs.readFileSync(filePath, 'utf8');
+      if (!html.includes('fp-guard')) {
+        html = html.replace(/<body([^>]*)>/i, (m) => m + FIRST_PAINT_GUARD);
+      }
+      indexCache = { mtimeMs: stat.mtimeMs, buf: Buffer.from(html, 'utf8') };
+    }
+    return sendBuffer(req, res, 200, indexCache.buf, 'text/html; charset=utf-8', 'no-cache');
+  } catch {
+    return serveStaticFile(res, filePath);
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
@@ -454,10 +531,25 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 公开读取前台配置
+    // 公开读取前台配置（前台自动瘦身大图，后台读原始配置）
     if (pathname === '/api/config' && method === 'GET') {
       const config = readJsonFile(CONFIG_FILE, null);
-      return sendJson(res, 200, { ok: true, config });
+      const referer = String(req.headers.referer || '');
+      const isAdminRead = referer.includes('/admin') || Boolean(extractBearer(req));
+      const outConfig = (!isAdminRead && config) ? slimConfigImages(config) : config;
+      return sendBuffer(req, res, 200, Buffer.from(JSON.stringify({ ok: true, config: outConfig }), 'utf8'), 'application/json; charset=utf-8', 'no-store');
+    }
+
+    // 配置内嵌大图的外链地址（内容哈希命名，可长期缓存）
+    if (pathname.startsWith('/api/img/') && method === 'GET') {
+      const hash = pathname.slice('/api/img/'.length).split('.')[0];
+      if (!IMG_CACHE.has(hash)) rebuildImageCacheFromConfig();
+      const img = IMG_CACHE.get(hash);
+      if (!img) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('404 Not Found');
+      }
+      return sendBuffer(req, res, 200, img.buf, img.mime, 'public, max-age=31536000, immutable');
     }
 
     // 管理员登录（含防爆破限流：连续输错 5 次锁定 15 分钟）
@@ -646,7 +738,7 @@ const server = http.createServer(async (req, res) => {
 
     // 静态页面路由
     if (pathname === '/' || pathname === '/index.html') {
-      return serveStaticFile(res, path.join(PUBLIC_DIR, 'index.html'));
+      return serveIndex(req, res);
     }
     if (pathname === '/admin' || pathname === '/admin/' || pathname === '/admin.html') {
       return serveStaticFile(res, path.join(PUBLIC_DIR, 'admin.html'));
