@@ -484,19 +484,30 @@ function sendBuffer(req, res, status, buf, contentType, cacheControl) {
 }
 
 // 首屏遮罩：真实配置到达前不露出默认版，配置一到立即揭开（最长 5 秒兜底）
-const FIRST_PAINT_GUARD = `<style id="fp-guard-style">body{visibility:hidden!important}#fp-guard{visibility:visible!important;position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#f3efff,#e9f4ff);color:#7c3aed;font:600 16px/1.5 system-ui,sans-serif}</style><div id="fp-guard">✦ 加载中…</div><script>(function(){var done=false;function reveal(){if(done)return;done=true;var g=document.getElementById('fp-guard');if(g)g.remove();var st=document.getElementById('fp-guard-style');if(st)st.remove();}setTimeout(reveal,5000);fetch('/api/config',{cache:'no-store'}).then(function(){setTimeout(reveal,350);}).catch(function(){setTimeout(reveal,350);});})();</script>`;
+const FIRST_PAINT_GUARD = `<style id="fp-guard-style">body{visibility:hidden!important}#fp-guard{visibility:visible!important;position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#f3efff,#e9f4ff);color:#7c3aed;font:600 16px/1.5 system-ui,sans-serif}</style><div id="fp-guard">✦ 加载中…</div><script>(function(){var done=false;function reveal(){if(done)return;done=true;var g=document.getElementById('fp-guard');if(g)g.remove();var st=document.getElementById('fp-guard-style');if(st)st.remove();}function ready(){var t=document.title||'';var b=(document.body&&document.body.innerText)||'';return t.indexOf('星律晶选')===-1&&b.indexOf('星律晶选')===-1&&b.length>50;}var iv=setInterval(function(){if(ready()){clearInterval(iv);reveal();}},100);setTimeout(function(){clearInterval(iv);reveal();},8000);})();</script>`;
 
-let indexCache = { mtimeMs: 0, buf: null };
+let indexCache = { key: '', buf: null };
 function serveIndex(req, res) {
   const filePath = path.join(PUBLIC_DIR, 'index.html');
   try {
     const stat = fs.statSync(filePath);
-    if (!indexCache.buf || indexCache.mtimeMs !== stat.mtimeMs) {
+    const cfgStat = fs.existsSync(CONFIG_FILE) ? fs.statSync(CONFIG_FILE) : { mtimeMs: 0 };
+    const cacheKey = stat.mtimeMs + ':' + cfgStat.mtimeMs;
+    if (!indexCache.buf || indexCache.key !== cacheKey) {
       let html = fs.readFileSync(filePath, 'utf8');
+      // 旧版默认品牌文案全部换成现行品牌，页面源码里不再出现旧版
+      html = html.split('星律晶选').join('星联发卡');
+      // 把后台真实配置直接注入首屏：第一次渲染就是现行版本，不闪旧版、不等接口
+      const config = readJsonFile(CONFIG_FILE, null);
+      if (config) {
+        const slim = JSON.stringify(slimConfigImages(config)).replace(/</g, '\\u003c');
+        const inject = `<script>try{localStorage.setItem('qinglan_ai_store_config_ssr_v4', JSON.stringify(${slim}));}catch(e){}</script>`;
+        html = html.replace(/<body([^>]*)>/i, (m) => m + inject);
+      }
       if (!html.includes('fp-guard')) {
         html = html.replace(/<body([^>]*)>/i, (m) => m + FIRST_PAINT_GUARD);
       }
-      indexCache = { mtimeMs: stat.mtimeMs, buf: Buffer.from(html, 'utf8') };
+      indexCache = { key: cacheKey, buf: Buffer.from(html, 'utf8') };
     }
     return sendBuffer(req, res, 200, indexCache.buf, 'text/html; charset=utf-8', 'no-cache');
   } catch {
