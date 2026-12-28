@@ -486,6 +486,7 @@ function sendBuffer(req, res, status, buf, contentType, cacheControl) {
 // 首屏遮罩：真实配置到达前不露出默认版，配置一到立即揭开（最长 5 秒兜底）
 const FIRST_PAINT_GUARD = `<style id="fp-guard-style">body{visibility:hidden!important}#fp-guard{visibility:visible!important;position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#f3efff,#e9f4ff);color:#7c3aed;font:600 16px/1.5 system-ui,sans-serif}</style><div id="fp-guard">✦ 加载中…</div><script>(function(){var done=false;function reveal(){if(done)return;done=true;var g=document.getElementById('fp-guard');if(g)g.remove();var st=document.getElementById('fp-guard-style');if(st)st.remove();}function ready(){var t=document.title||'';var b=(document.body&&document.body.innerText)||'';return t.indexOf('\\u661f\\u5f8b\\u6676\\u9009')===-1&&b.indexOf('\\u661f\\u5f8b\\u6676\\u9009')===-1&&b.length>50;}var iv=setInterval(function(){if(ready()){clearInterval(iv);reveal();}},100);setTimeout(function(){clearInterval(iv);reveal();},8000);})();</script>`;
 
+const MOBILE_FIX = `<style>@media (max-width:640px){#macAddonGrid{grid-template-columns:1fr!important}#macAddonGrid button{width:100%;padding:14px!important}#macAddonGrid .truncate{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;word-break:break-word}}</style>`;
 let indexCache = { key: '', buf: null };
 function serveIndex(req, res) {
   const filePath = path.join(PUBLIC_DIR, 'index.html');
@@ -505,7 +506,7 @@ function serveIndex(req, res) {
         html = html.replace(/<body([^>]*)>/i, (m) => m + inject);
       }
       if (!html.includes('fp-guard')) {
-        html = html.replace(/<body([^>]*)>/i, (m) => m + FIRST_PAINT_GUARD);
+        html = html.replace(/<body([^>]*)>/i, (m) => m + MOBILE_FIX + FIRST_PAINT_GUARD);
       }
       indexCache = { key: cacheKey, buf: Buffer.from(html, 'utf8') };
     }
