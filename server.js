@@ -788,7 +788,14 @@ const server = http.createServer(async (req, res) => {
       return serveIndex(req, res);
     }
     if (pathname === '/admin' || pathname === '/admin/' || pathname === '/admin.html') {
-      return serveStaticFile(res, path.join(PUBLIC_DIR, 'admin.html'));
+      const adminPath = path.join(PUBLIC_DIR, 'admin.html');
+      try {
+        let adminHtml = fs.readFileSync(adminPath, 'utf8');
+        adminHtml = adminHtml.replace(/data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]{8192,})/g, (m, mime, b64) => registerImage(mime, b64) || m);
+        return sendBuffer(req, res, 200, Buffer.from(adminHtml, 'utf8'), 'text/html; charset=utf-8', 'no-cache');
+      } catch {
+        return serveStaticFile(res, adminPath);
+      }
     }
 
     // 其他静态资源（防路径穿越）
