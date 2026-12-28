@@ -496,7 +496,7 @@ function serveIndex(req, res) {
     if (!indexCache.buf || indexCache.key !== cacheKey) {
       let html = fs.readFileSync(filePath, 'utf8');
       // 旧版默认品牌文案全部换成现行品牌，页面源码里不再出现旧版
-      html = html.split('\\u661f\\u5f8b\\u6676\\u9009').join('星联发卡');
+      html = html.split('\u661f\u5f8b\u6676\u9009').join('星联发卡');
       // 把后台真实配置直接注入首屏：第一次渲染就是现行版本，不闪旧版、不等接口
       const config = readJsonFile(CONFIG_FILE, null);
       if (config) {
