@@ -517,6 +517,8 @@ function serveIndex(req, res) {
     const cacheKey = stat.mtimeMs + ':' + cfgStat.mtimeMs;
     if (!indexCache.buf || indexCache.key !== cacheKey) {
       let html = fs.readFileSync(filePath, 'utf8');
+      // 页面内嵌的大图全部换成外链图片，首屏 HTML 从 2MB 瘦下来
+      html = html.replace(/data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]{8192,})/g, (m, mime, b64) => registerImage(mime, b64) || m);
       // 旧版默认品牌文案全部换成现行品牌，页面源码里不再出现旧版
       html = html.split('\u661f\u5f8b\u6676\u9009').join('星联发卡');
       // 把后台真实配置直接注入首屏：第一次渲染就是现行版本，不闪旧版、不等接口
