@@ -529,11 +529,11 @@ function serveIndex(req, res) {
         html = html.replace(/<body([^>]*)>/i, (m) => m + inject);
       }
       if (!html.includes('fp-guard')) {
-        html = html.replace(/<body([^>]*)>/i, (m) => m + MOBILE_FIX + FIRST_PAINT_GUARD);
+        html = html.replace(/<body([^>]*)>/i, (m) => m + MOBILE_FIX);
       }
       indexCache = { key: cacheKey, buf: Buffer.from(html, 'utf8') };
     }
-    return sendBuffer(req, res, 200, indexCache.buf, 'text/html; charset=utf-8', 'no-cache');
+    return sendBuffer(req, res, 200, indexCache.buf, 'text/html; charset=utf-8', 'public, max-age=60, stale-while-revalidate=300');
   } catch {
     return serveStaticFile(res, filePath);
   }
@@ -701,6 +701,18 @@ const server = http.createServer(async (req, res) => {
         dispatchOrderNotifications(pushTitle, pushText, orders[0] || item).catch(() => {});
       }
       return sendJson(res, 200, { ok: true, orderNo: item.orderNo, status: item.status });
+    }
+
+
+    // 隐私查单：凭下单联系方式只返回本人订单，绝不返回全平台订单
+    if (pathname === '/api/orders/query' && method === 'POST') {
+      const body = await readBody(req).catch(() => ({}));
+      const contact = String((body && body.contact) || '').trim().toLowerCase();
+      if (!contact || contact.length < 3) {
+        return sendJson(res, 400, { ok: false, error: '请输入下单时预留的手机号 / 邮箱 / 微信号' });
+      }
+      const mine = loadOrders().filter((o) => String(o.contact || '').trim().toLowerCase() === contact);
+      return sendJson(res, 200, { ok: true, orders: mine });
     }
 
     // 管理员查看订单列表（必须鉴权）

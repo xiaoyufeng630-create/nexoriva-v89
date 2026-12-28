@@ -2213,14 +2213,8 @@
       const listEl = document.getElementById('ordersHistoryList');
       const q = document.getElementById('orderSearchQueryInput').value.trim().toLowerCase();
 
-      const matched = state.orders.filter((o) => {
-        if (!q) return true;
-        return (
-          o.orderNo.toLowerCase().includes(q) ||
-          o.contact.toLowerCase().includes(q) ||
-          o.productName.toLowerCase().includes(q)
-        );
-      });
+      // 隐私查单：必须输入下单时预留的联系方式，只显示本人订单，不展示全部订单
+      const matched = !q ? [] : state.orders.filter((o) => String(o.contact || '').trim().toLowerCase() === q);
 
       if (matched.length === 0) {
         listEl.innerHTML = `
@@ -2229,7 +2223,7 @@
               <i data-lucide="inbox" class="w-6 h-6"></i>
             </div>
             <div class="text-sm font-bold text-slate-700">${
-              state.orders.length === 0 ? '暂无本地历史发卡订单' : '未检索到符合条件的订单'
+              !q ? '请输入下单时预留的手机号 / 邮箱 / 微信号查询本人订单' : '未检索到该联系方式的订单'
             }</div>
             <p class="text-xs text-slate-500">您在当前浏览器下单支付后，卡密凭证将自动保存在此处供随时查阅。</p>
           </div>
