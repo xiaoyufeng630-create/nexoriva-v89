@@ -508,8 +508,16 @@ function sendBuffer(req, res, status, buf, contentType, cacheControl) {
 const FIRST_PAINT_GUARD = `<style id="fp-guard-style">body{visibility:hidden!important}#fp-guard{visibility:visible!important;position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#f3efff,#e9f4ff);color:#7c3aed;font:600 16px/1.5 system-ui,sans-serif}</style><div id="fp-guard">✦ 加载中…</div><script>(function(){var done=false;function reveal(){if(done)return;done=true;var g=document.getElementById('fp-guard');if(g)g.remove();var st=document.getElementById('fp-guard-style');if(st)st.remove();}function ready(){var t=document.title||'';var b=(document.body&&document.body.innerText)||'';return t.indexOf('\\u661f\\u5f8b\\u6676\\u9009')===-1&&b.indexOf('\\u661f\\u5f8b\\u6676\\u9009')===-1&&b.length>50;}var iv=setInterval(function(){if(ready()){clearInterval(iv);reveal();}},100);setTimeout(function(){clearInterval(iv);reveal();},8000);})();</script>`;
 
 const MOBILE_FIX = `<style>@media (max-width:640px){#macAddonGrid{grid-template-columns:1fr!important}#macAddonGrid button{width:100%;padding:14px!important}#macAddonGrid .truncate{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;word-break:break-word}}</style>`;
+
+// 轻量统计：浏览量 + 点击量（只存总数，不记个人信息）
+const STATS_FILE = path.join(DATA_DIR, 'stats.json');
+function loadStats() { return readJsonFile(STATS_FILE, { views: 0, clicks: 0, since: new Date().toISOString() }); }
+function bumpStat(key) { try { const st = loadStats(); st[key] = (st[key] || 0) + 1; st.updatedAt = new Date().toISOString(); writeJsonAtomic(STATS_FILE, st); } catch {} }
+const CLICK_BEACON = `<script>document.addEventListener('click',function(){try{navigator.sendBeacon('/api/track/click');}catch(e){fetch('/api/track/click',{method:'POST',keepalive:true}).catch(function(){});}},true);</script>`;
+
 let indexCache = { key: '', buf: null };
 function serveIndex(req, res) {
+  bumpStat('views');
   const filePath = path.join(PUBLIC_DIR, 'index.html');
   try {
     const stat = fs.statSync(filePath);
@@ -529,7 +537,7 @@ function serveIndex(req, res) {
         html = html.replace(/<body([^>]*)>/i, (m) => m + inject);
       }
       if (!html.includes('fp-guard')) {
-        html = html.replace(/<body([^>]*)>/i, (m) => m + MOBILE_FIX);
+        html = html.replace(/<body([^>]*)>/i, (m) => m + MOBILE_FIX + CLICK_BEACON);
       }
       indexCache = { key: cacheKey, buf: Buffer.from(html, 'utf8') };
     }
@@ -703,6 +711,10 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, orderNo: item.orderNo, status: item.status });
     }
 
+
+
+    if (pathname === '/api/track/click' && method === 'POST') { bumpStat('clicks'); return sendJson(res, 200, { ok: true }); }
+    if (pathname === '/api/stats' && method === 'GET') { const st = loadStats(); return sendJson(res, 200, { ok: true, views: st.views || 0, clicks: st.clicks || 0, since: st.since, updatedAt: st.updatedAt || null }); }
 
     // 隐私查单：凭下单联系方式只返回本人订单，绝不返回全平台订单
     if (pathname === '/api/orders/query' && method === 'POST') {
